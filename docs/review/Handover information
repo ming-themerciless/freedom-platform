@@ -6,12 +6,56 @@ Production and staging mutation, real secrets and real player data remain
 outside that authority and need Peter's separate explicit, attended
 authorization.
 
+**Local layout and issuance (2026-11-29).** Claude implemented the inert
+issuance policy checker and a candidate for the two protected directories on
+`oracle-test`. Issuance requires fresh attended owner approval of the exact
+record under the same local lock used to serialize revocation. The current
+record is published after the bundle is in place. Codex completed independent
+review of the inert checker with **2,462 passing local tests**. The v40
+manifest and plan hashes matched their reviewed values.
+[Layout and issuance candidate](rp11-single-host-layout-issuance-candidate.md) ·
+[handback](rp11-issuance-policy-handback.md).
+
+**Local current approval (2026-11-28, independently reviewed).** The
+owner adopted a simpler single-server policy: an administrator-controlled
+protected current approval record read fresh before startup, revocation by
+editing or replacing it, exact run and version binding, and an attended fresh
+approval after any restore. Remote authority, certificates and automatic
+rollback detection are out of scope. **This supersedes the topology candidate's
+remote recommendation.** Claude
+added the inert, unwired `tools/rp11_current_approval.py`, synthetic tests and
+narrow guard declarations. Codex observed **2,293 passing local tests** after
+review and remediation. The v40 pins remain unchanged.
+[Handback](rp11-current-approval-handback.md) ·
+[procedure](../operations/rp11-current-approval-procedure.md).
+
+**A-3 source projection slice (2026-11-28, later; independently reviewed).**
+Claude added an inert, unwired pure projector from four pinned source snapshots
+to the A-3 view records (`tools/rp11_a3_projection.py`), synthetic tests, narrow
+guard declarations and a
+[topology candidate](rp11-current-anchor-topology-candidate.md) since
+superseded by the local decision above. After Claude remediated the source
+placement finding, Codex observed **2,207 passing tests**.
+[Handback](rp11-a3-projection-handback.md). The projector remains inert.
+
+**Protected preflight input slice (2026-11-28).** Claude implemented the three
+layers of the
+[protected loading, independent pin sourcing and A-3 review contract](rp11-protected-preflight-inputs-review-contract.md)
+on baseline `3a8bbde` (uncommitted): an inert, unwired loader and composition
+with synthetic tests. The earlier Claude Code HTTP 401 is resolved. Codex
+review R1 (967 passed in five modules before remediation) found a recheck
+timing gap and unbounded public parser inputs. Claude has remediated both.
+Codex independently re-reviewed and observed **1,972 passing tests**. The
+v40 pins are unchanged. The local approval slice above supplies the reviewed
+inert source for the current anchor. This slice authorizes no start.
+
 **Current RP-11 position (2026-11-28).** Peter approved D-1 through D-10.
 The D-1 expectations precursor passed independent review after remediation.
 See [the policy record](rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28)
 and [the implementation handback](rp11-d1-expectations-precursor-handback.md).
-Latest slice: an unrun, unreviewed config/authority binding precursor
-([handback](rp11-pass-a-preflight-handback.md); see "Immediate next action").
+The config/authority binding precursor passed independent review before the
+protected input slice above.
+[Preflight handback](rp11-pass-a-preflight-handback.md)
 
 **G9 disposition (2026-11-27).** Codex independently accepted the
 C-1 through C-4 classifier corrections for A-6 at implementation commit
@@ -213,7 +257,15 @@ parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
 
-**Current (2026-11-28; supersedes the 2026-11-27 paragraph below where they
+**Current (2026-11-29):** the next development work is a pre-publication
+semantic check of the staged bundle. It must verify the record, envelope,
+bound input records and A-3 views without treating a staged approval as
+current. Continue the Claude implementation and Codex review loop.
+Before provisioning or rehearsal, review the remaining deployment evidence
+in the [layout and issuance candidate](rp11-single-host-layout-issuance-candidate.md).
+Operational composition, SA-2, activation and Pass A retain separate gates.
+
+**Policy record (2026-11-28; supersedes the 2026-11-27 paragraph below where they
 differ).** Peter approved Codex's recommendations on the candidate's policy
 choices. Full table and undecided details:
 [candidate §14](rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28).
@@ -264,7 +316,9 @@ the unbound plan-duration finding. Codex observed **1,710 passed** after the fix
 No covered source or pin changed. See the
 [handback](rp11-pass-a-preflight-handback.md). **Next action:** prepare protected
 loading, authenticated trust-root sourcing, and A-3 checks before operational
-composition. B-1 … B-12 are not closed by this.
+composition. That preparation subsequently passed independent review. See
+the protected input and local current approval slices above.
+B-1 … B-12 are not closed by this.
 
 **Earlier (2026-11-27):** the [single-host Pass A amendment candidate](rp11-single-host-pass-a-amendment-candidate.md)
 is ready for owner policy review. It incorporates the v39

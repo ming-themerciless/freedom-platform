@@ -617,7 +617,10 @@ def test_the_module_is_pure_and_nothing_imports_it() -> None:
     }
     # The instant is an argument; the module reads no clock.
     assert not attributes & {"now", "utcnow", "today"}
+    # The one importer is the input composition precursor, which is itself imported by
+    # nothing (``test_rp11_pass_a_inputs.py``). The loader names neither.
+    composition = ROOT / "tools/rp11_pass_a_inputs.py"
     for relative in ("infra", "tools", "application", "adapters", "domain"):
         for path in (ROOT / relative).rglob("*.py"):
-            if path != MODULE and "__pycache__" not in path.parts:
+            if path not in (MODULE, composition) and "__pycache__" not in path.parts:
                 assert "rp11_pass_a_preflight" not in path.read_text(encoding="utf-8"), path

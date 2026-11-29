@@ -1,11 +1,15 @@
 # RAID register
 
-**RP-11 dependency update, 2026-11-28.** Owner policy D-1 through D-10 is
+**RP-11 dependency update, 2026-11-29.** Owner policy D-1 through D-10 is
 decided. The D-2 labels, D-1 seam and v40 pins passed independent review and
-focused verification. Open dependencies include the target diagnostic pin,
-the reviewed evaluator and authority binding, and new SA-2 reference builds
-for later artifact review. Open admission dependencies include the exact A-1 candidate and
-the subsequent owner records. See [the current handback](../review/rp11-d1-seam-d2-handback.md).
+focused verification. The local approval precursor is independently reviewed.
+Open dependencies include a pre-publication semantic check, the maximum
+approval lifetime, real layout and issuance evidence, the target diagnostic
+pin, operational composition, and new SA-2 reference evidence. Open admission
+dependencies include the exact A-1 candidate and the subsequent owner records.
+The restore procedure requires fresh owner approval because restored local
+state cannot prove it is current.
+[Layout and issuance candidate](../review/rp11-single-host-layout-issuance-candidate.md).
 
 **Current-state note, 2026-11-18.** Route 3 S1 inert provisioning ran on
 production and stopped at STOP-A (S1.0-S1.4 rc 0, S2.1 rc 0, S2.2 rc 12 as

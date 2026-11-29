@@ -917,6 +917,40 @@ PERMITTED_RP11_PREFLIGHT_PRECURSOR = frozenset({
 })
 
 
+#: The RP-11 Pass A protected-input **review precursor** (2026-11-28): a read-only
+#: loader and the pin-envelope/A-3 composition over it. Nothing operational imports
+#: either; declaring them permits their presence for review and grants nothing.
+#: Two files, not a prefix.
+PERMITTED_RP11_INPUTS_PRECURSOR = frozenset({
+    "tools/rp11_pass_a_inputs.py",
+    "tools/rp11_protected_files.py",
+})
+
+
+#: The RP-11 A-3 source-to-view **review precursor** (2026-11-28): a pure projector
+#: over supplied bytes that nothing imports; declaring it permits its presence for
+#: review and grants nothing. One file, not a prefix.
+PERMITTED_RP11_A3_PROJECTION_PRECURSOR = frozenset({
+    "tools/rp11_a3_projection.py",
+})
+
+
+#: The RP-11 local current-approval **review precursor** (2026-11-28): a read-only
+#: adapter over the protected-input precursor that nothing imports; declaring it
+#: permits its presence for review and grants nothing. One file, not a prefix.
+PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR = frozenset({
+    "tools/rp11_current_approval.py",
+})
+
+
+#: The RP-11 layout/issuance policy **review precursor** (2026-11-29): a pure judge of
+#: stated facts that nothing imports; declaring it permits its presence for review and
+#: grants nothing. One file, not a prefix.
+PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR = frozenset({
+    "tools/rp11_issuance_policy.py",
+})
+
+
 #: The Route 3 manager/Polkit adapter slice (active delivery plan, 2026-10-12):
 #: an application-owned boundary and its system-bus adapter. It is inactive in
 #: bot, web and worker production configuration; only the controlled `start` and
@@ -1166,6 +1200,14 @@ def scope_violation(path: str) -> str | None:
         return None
     if path in PERMITTED_RP11_PREFLIGHT_PRECURSOR:
         return None
+    if path in PERMITTED_RP11_INPUTS_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_A3_PROJECTION_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR:
+        return None
     if path.startswith("adapters/web/templates/"):
         if path in PERMITTED_TEMPLATES:
             return None
@@ -1301,6 +1343,72 @@ def test_the_rp11_preflight_precursor_allowlist_is_narrow() -> None:
         assert scope_violation(neighbour) is not None, neighbour
 
 
+def test_the_rp11_inputs_precursor_allowlist_is_narrow() -> None:
+    """Two exact modules, in their own list, and no neighbour of them is permitted."""
+    precursor = frozenset({"tools/rp11_pass_a_inputs.py", "tools/rp11_protected_files.py"})
+    assert PERMITTED_RP11_INPUTS_PRECURSOR == precursor
+    for path in precursor:
+        assert scope_violation(path) is None, path
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_INPUTS_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_pass_a_inputs_extra.py",
+        "tools/rp11_pass_a_inputs/__init__.py",
+        "tools/rp11_protected_files_extra.py",
+        "tools/rp11_protected_files/__init__.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_current_approval_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_current_approval.py"})
+    assert PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_current_approval.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_current_approval_extra.py",
+        "tools/rp11_current_approval/__init__.py",
+        "tools/rp11_current_approval.json",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_issuance_policy_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_issuance_policy.py"})
+    assert PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_issuance_policy.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_issuance_policy_extra.py",
+        "tools/rp11_issuance_policy/__init__.py",
+        "tools/rp11_issuance_record.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_a3_projection_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_a3_projection.py"})
+    assert PERMITTED_RP11_A3_PROJECTION_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_a3_projection.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_A3_PROJECTION_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_a3_projection_extra.py",
+        "tools/rp11_a3_projection/__init__.py",
+        "tools/rp11_a3_snapshot.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
 @pytest.mark.parametrize(
     "path",
     [
@@ -1398,6 +1506,10 @@ PRODUCTION_ALLOWLISTS = {
     "PERMITTED_R2_SNAPSHOT_IDEMPOTENCY": PERMITTED_R2_SNAPSHOT_IDEMPOTENCY,
     "PERMITTED_RP11_REVIEW_PRECURSOR": PERMITTED_RP11_REVIEW_PRECURSOR,
     "PERMITTED_RP11_PREFLIGHT_PRECURSOR": PERMITTED_RP11_PREFLIGHT_PRECURSOR,
+    "PERMITTED_RP11_INPUTS_PRECURSOR": PERMITTED_RP11_INPUTS_PRECURSOR,
+    "PERMITTED_RP11_A3_PROJECTION_PRECURSOR": PERMITTED_RP11_A3_PROJECTION_PRECURSOR,
+    "PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR": PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR,
+    "PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR": PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR,
 }
 
 

@@ -532,3 +532,20 @@ trust root exists. It fixes, as candidate formats for review:
 
 B-1 … B-12 are not closed. B-3 and B-4 are only partly addressed (format and
 grant coverage; no loader, no per-act enforcement).
+
+## 15. Owner direction: local current approval — 2026-11-28
+
+Recorded by Claude from the user's assignment. Policy only; no grant.
+
+* An administrator-controlled, protected current approval record is read fresh
+  immediately before startup. Revocation edits or replaces it, so old copies
+  cannot start. Binding to the run and version is exact.
+* After a restore, inherited approvals are invalidated and a fresh one is issued
+  before starts are enabled. This is an attended rule.
+* Automatic whole-machine rollback detection, a remote authority and certificates
+  are out of scope.
+
+This supersedes the remote recommendation of the
+[topology candidate](rp11-current-anchor-topology-candidate.md). The inert adapter
+and its limits are in the [handback](rp11-current-approval-handback.md)
+(implemented, not yet run or reviewed).

@@ -1519,6 +1519,21 @@ _ROLE_REFERENCE_EXCEPTIONS = {
         "from application.rp11.authority import A2Pins, AuthorityError\n",
         "from application.rp11.canonical import CanonicalError, canonical_bytes, parse_canonical\n",
     ),
+    # 2026-11-28, review precursor imported by nothing (``test_rp11_pass_a_inputs.py``):
+    # the pin envelope and A-3 statements use the one canonical serialization only.
+    "tools/rp11_pass_a_inputs.py": (
+        "from application.rp11.canonical import CanonicalError, canonical_bytes, parse_canonical\n",
+    ),
+    # 2026-11-28, review precursor imported by nothing (``test_rp11_current_approval.py``):
+    # the current approval record is parsed with the one canonical serialization only.
+    "tools/rp11_current_approval.py": (
+        "from application.rp11.canonical import CanonicalError, parse_canonical\n",
+    ),
+    # 2026-11-28, review precursor imported by nothing (``test_rp11_a3_projection.py``):
+    # the A-3 source statement and views use the one canonical serialization only.
+    "tools/rp11_a3_projection.py": (
+        "from application.rp11.canonical import CanonicalError, canonical_bytes, parse_canonical\n",
+    ),
 }
 
 

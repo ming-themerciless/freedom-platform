@@ -5,6 +5,9 @@ policy choices D-1 through D-10. The remaining work is implementation,
 verification and the separate authorization records. See the
 [decision register](../project-management/decision-register.md#rp-11-single-host-pass-a-policy--2026-11-28)
 and [single-host policy record](../review/rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28).
+The owner also chose [local current approval](../operations/rp11-current-approval-procedure.md).
+The [disposable-host layout and issuance candidate](../review/rp11-single-host-layout-issuance-candidate.md)
+records the remaining deployment decisions and evidence.
 
 **Current static-launcher disposition, 2026-10-01.** Peter Duscha accepted the
 D2-R2 design after independent Codex review and decided LD-9 option (i): Codex

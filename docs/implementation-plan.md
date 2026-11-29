@@ -2581,8 +2581,17 @@ findings proceed through Claude remediation and Codex re-review. The inert D-1
 precursor passed 979 focused checks after remediation. The next slice added
 verified current-invocation read-back and D-2 plan labels. Codex observed
 5,009 passing checks and reproducible v40 artifacts with consistent pins.
-Continue the evaluator/config composition and authority binding.
-[Current handback](review/rp11-d1-seam-d2-handback.md).
+[D-1/D-2 handback](review/rp11-d1-seam-d2-handback.md).
+
+**Current approval (2026-11-28).** The owner adopted an administrator-controlled
+protected current record on the single server, read fresh before startup, with an
+attended fresh approval after any restore. A remote authority, certificates and
+automatic rollback detection are out of scope. The inert adapter passed
+independent review and 2,293 local checks. The
+[local layout and issuance candidate](review/rp11-single-host-layout-issuance-candidate.md)
+records the proposed disposable-host paths, publish-last procedure, and
+deployment evidence still required before operational composition.
+[Current handback](review/rp11-current-approval-handback.md).
 
 **G9 disposition (2026-11-27).** Codex independently accepted the
 C-1 through C-4 classifier corrections for A-6 at implementation commit

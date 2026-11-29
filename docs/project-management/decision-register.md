@@ -1,5 +1,15 @@
 # Decision register
 
+## RP-11 local current approval — 2026-11-28
+
+The owner selected an administrator-controlled current approval on the one
+server. Read it afresh at startup and bind it to the exact run. Revocation
+updates or removes the current record. After restore, keep starts disabled
+until inherited approval is invalidated and the owner approves a fresh
+activation. Remote authority and automatic full-machine rollback detection
+are outside this design.
+[Local procedure](../operations/rp11-current-approval-procedure.md)
+
 ## RP-11 single-host Pass A policy — 2026-11-28
 
 Peter approved D-1 through D-10 as recorded in

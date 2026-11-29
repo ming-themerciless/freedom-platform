@@ -1,5 +1,12 @@
 # RP-11 Pass A entry contract — topology and service-policy decisions accepted; execution remains gated
 
+**Local current approval update (2026-11-29).** The owner chose protected
+administrator-controlled state on the single server, read afresh at startup.
+The inert reader passed independent review. The disposable-host layout and
+issuance are recorded in the [layout candidate](rp11-single-host-layout-issuance-candidate.md).
+Restore requires fresh owner approval.
+[Current procedure](../operations/rp11-current-approval-procedure.md)
+
 **Single-host policy update (2026-11-28).** Peter approved
 [D-1 through D-10](rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28).
 Those decisions supersede conflicting candidate policy below, including the

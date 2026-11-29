@@ -24,14 +24,17 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
-**RP-11 single-host development, 2026-11-28.** D-1 through D-10 are approved
+**RP-11 single-host development, 2026-11-29.** D-1 through D-10 are approved
 policy. The inert D-1 validator passed 979 focused checks after independent
 review and remediation. The D-2 labels and opt-in D-1 continuation passed
 independent review and 5,009 local checks. The v40 artifacts reproduced and
-the dependent pins passed. Continue with the evaluator/config composition
-and authority binding while the operational entry remains gated.
-[Current handback](../review/rp11-d1-seam-d2-handback.md); earlier:
-[precursor](../review/rp11-d1-expectations-precursor-handback.md).
+the dependent pins passed. The subsequent inert preflight, protected-input,
+A-3 projection and local approval slices passed independent review. Local
+approval implements the chosen single-server policy. The proposed protected
+paths and administrator issuance sequence are recorded for the disposable host.
+Operational entry remains gated on pre-publication semantic validation and
+host evidence.
+[Layout and issuance candidate](../review/rp11-single-host-layout-issuance-candidate.md).
 
 **Production baseline.** Ubuntu 26.04.1, Ubuntu Python 3.14.4 and Ubuntu
 PostgreSQL 18.6 are current; the attended Ubuntu continuation and the Lavalink

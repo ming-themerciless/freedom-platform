@@ -6,7 +6,7 @@ Baseline v1.9 remains active. Phase 3 and Phase 4 gates are approved; Phase 5
 implementation and unrestricted testing on the disposable `oracle-test` server
 remain authorized.
 
-### RP-11 implementation continuation — current as of 2026-11-28
+### RP-11 implementation continuation — current as of 2026-11-29
 
 Peter approved the [single-host D-1 through D-10 policies](../review/rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28).
 The inert D-1 validator passed 979 focused tests after Claude remediation and
@@ -23,9 +23,34 @@ earlier tree and A-6 is unchanged. Operational entry, G10 and execution remain g
 **Config and authority binding precursor.** The v40 baseline is committed at
 `bf3875d`. Claude implemented a pure companion for pinned Pass A records.
 After binding the whole-pass duration to the immutable plan snapshot, the
-independent rerun passed **1,710 tests**. Protected loading, trusted pin
-sourcing, A-3 and operational composition remain open.
+independent rerun passed **1,710 tests**. This preceded the protected-input
+and A-3 slices below.
 [Preflight handback](../review/rp11-pass-a-preflight-handback.md).
+
+**Protected inputs and A-3.** Claude implemented the fixed-role reader, the
+anchored pin envelope and the four-view A-3 agreement check. The independent
+rerun passed **1,972 tests** after remediation.
+[Review contract and disposition](../review/rp11-protected-preflight-inputs-review-contract.md).
+
+**A-3 source views.** The inert projector passed independent review and
+**2,207 local checks** after a source-placement fix. The remote topology
+proposal was superseded by local approval below.
+[Projector handback](../review/rp11-a3-projection-handback.md).
+
+**Local current approval.** The owner chose protected local state with fresh
+approval after restore, superseding the remote proposal above. The inert
+adapter passed independent review and **2,293 local tests**.
+
+[Handback](../review/rp11-current-approval-handback.md) ·
+[Procedure](../operations/rp11-current-approval-procedure.md).
+
+**Local layout and issuance.** The disposable-host candidate records the
+protected paths, attended owner approval, and publish-last procedure.
+The inert checker passed independent review and **2,462 local tests**.
+Pre-publication semantic validation and host evidence precede operational
+composition.
+[Candidate](../review/rp11-single-host-layout-issuance-candidate.md) ·
+[Handback](../review/rp11-issuance-policy-handback.md).
 
 **G9 disposition (2026-11-27).** Codex independently accepted the
 C-1 through C-4 classifier corrections for A-6 at implementation commit

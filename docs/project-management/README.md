@@ -15,8 +15,15 @@ handover links them as controlling material.
 ## Operating model
 
 Peter Duscha is Product Sponsor, Acceptance Authority, Product Owner, Data
-Owner, Operations Owner and Delivery Lead. Agents implement and review; Peter
-retains product and production accountability.
+Owner, Operations Owner and Delivery Lead. Peter retains product and production
+accountability.
+
+Claude Code implements and makes every agent working-tree change, including
+tests, remediation, documentation and evidence. Codex only reviews, read-only,
+and never edits or remediates. Codex returns every finding to Claude and
+re-reviews the result. With Claude unavailable, nothing substitutes as
+implementer. The canonical rule is *Implementer and reviewer roles* in
+[`.agents/AGENTS.md`](../../.agents/AGENTS.md); these roles expand no authority.
 
 Implementation is the default once a slice appears in the active delivery plan.
 Reversible technical choices do not require a separate gate. Escalate before:

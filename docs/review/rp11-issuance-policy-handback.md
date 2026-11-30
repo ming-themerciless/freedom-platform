@@ -80,8 +80,11 @@ restore.
 
 * `/opt/freedom-blades` is recorded as `ubuntu`-owned on `oracle-test`, so the
   source checkout's parent is not protected. Not resolved here.
-* No tool runs the binding and A-3 checks on a staged bundle before the record
-  swap.
+* **Resolved by the next inert slice:** `review_proposed_publication` runs the
+  shared binding and A-3 checks without asserting that the proposed record is
+  current, and identifies the exact record and fifteen bundle files for a later
+  under-lock comparison. See the
+  [pre-publication handback](rp11-prepublication-review-handback.md).
 * The existing code compares only keeper against inputs for overlap; separation
   from capture, evidence and source trees is judged only by the new verifier
   (on stated facts) and the deployment check.

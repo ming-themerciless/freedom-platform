@@ -99,8 +99,10 @@ edits, not evidence of project approval.
 
 **Baseline v1.9 delivery amendment (2026-10-12).** Research, proof and contract
 artifacts are supporting evidence, not preconditions that must be made complete
-before reversible implementation begins. Agents implement small slices, test
-them comprehensively on `oracle-test`, and base review on running behavior.
+before reversible implementation begins. Work is implemented in small slices,
+tested comprehensively on `oracle-test` and reviewed on running behavior; from
+2026-11-29, Claude Code is the implementer and Codex the independent, read-only
+reviewer (§16.4).
 Reversible implementation details do not require separate change control.
 Formal approval remains required for product scope, production data authority,
 authorization/privacy policy, destructive production behavior, irreversible
@@ -117,8 +119,10 @@ not become current authority when moved, linked or read.
 
 ### 0.3 Accountable roles
 
-AI assistants may implement or review work, but project and release
-accountability remains with the maintainer. This is a solo-maintainer project:
+Project and release accountability remains with the maintainer when AI
+assistants do the work. From 2026-11-29, among the agent tools, Claude Code is
+the implementer and Codex the independent, read-only reviewer (§16.4); that
+allocation grants no authority. This is a solo-maintainer project:
 Peter Duscha may hold multiple accountable roles. Independent technical review
 may be performed by an agent that did not implement the work, but that reviewer
 cannot approve its own recommendation; Peter records the gate decision.
@@ -146,7 +150,8 @@ an independent review gate.
 
 Security-sensitive work receives a separate security-focused review before Peter
 decides its gate. Tool names such as Claude, Gemini and Codex describe delivery
-resources, not approval authority.
+resources, not approval authority. §16.4 allocates the implementer and reviewer
+roles among the agent tools.
 
 ### 0.4 Planning and reporting rules
 
@@ -2466,34 +2471,45 @@ Independent review remains required before production activation and for
 security, authorization, privacy, migration/data-integrity, financial/rules,
 Foundry-write and destructive cutover boundaries. Ordinary implementation may
 continue across non-production slices while non-blocking review comments are
-addressed.
+addressed under the §16.4 loop.
 
 ### 16.4 Claude implementation and Codex review loop
 
-For the active RP-11 capture-service implementation, use Claude Code to make
-each authorized code change. Codex independently reviews the resulting diff,
-tests and safety boundaries. Codex sends concrete findings to Claude for
-remediation, then reviews the remediation; repeat this cycle until the slice
-has no blocking findings and its required tests pass. Record the outcome in the
-single slice handback. Continue across the remaining authorized non-production
-implementation slices until that implementation task and its required tests are
-complete; then identify separately gated production work in the handback. Do
-not ask Peter to authorize continuation between ordinary implementation,
-review, remediation or test steps already within the accepted scope.
+This is the general way of working for all work under this plan. The canonical
+rule is *Implementer and reviewer roles* in `.agents/AGENTS.md`; it governs, and
+it supersedes any earlier tool allocation for work from 2026-11-29, including
+the Phase 3 allocation in §12. Earlier records of who did what stand unchanged.
 
-Check Claude Code availability at the start of a slice. If unavailable, record
-that concrete blocker and continue independent authorized documentation or
-review work; do not silently replace the requested Claude implementation role.
+For each meaningful implementation slice:
 
-This continuation instruction does not extend authorization. Keep tests and
-reversible implementation on `oracle-test`; production runtime is intended for
-the production Ubuntu host, while `oracle-test` is for proof of concept,
-feasibility and testing only. Do not perform production or staging access,
-source acquisition, installation, activation, real evidence capture or other
-separately gated work without its required authority. If a required external
-dependency or authority boundary blocks a step, document the exact blocker,
-finish independent authorized work, and leave a concrete next action; do not
-invent a transfer route or bypass a gate.
+1. Claude Code makes every working-tree change: code, tests, documentation and
+   evidence. Check its availability at the start of the slice.
+2. Codex independently reviews the resulting diff, tests and safety boundaries,
+   read-only. It never edits the working tree.
+3. Every Codex finding goes back to Claude for remediation. Claude returns the
+   change and Codex re-reviews.
+4. Repeat until Codex reports no unresolved finding and the required tests pass.
+5. Claude records the outcome in the single slice handback.
+
+Continue across the authorized slices of the active task until it and its
+required tests are complete; then identify separately gated work in the
+handback. Do not ask Peter to authorize continuation between ordinary
+implementation, review, remediation or test steps already within the accepted
+scope.
+
+If Claude is unavailable, Codex reports that concrete blocker and may continue
+read-only review. It does not substitute as implementer.
+
+Neither the roles nor the continuation instruction extends authorization. Do not
+perform production or staging access, source acquisition, installation,
+activation, real evidence capture or other separately gated work without its
+required authority. For the RP-11 capture service, keep tests and reversible
+implementation on `oracle-test`; production runtime is intended for the
+production Ubuntu host, while `oracle-test` is for proof of concept, feasibility
+and testing only. If a required external dependency or authority boundary blocks
+a step, report the exact blocker, finish independent authorized work within the
+agent's role, and leave a concrete next action; do not invent a transfer route
+or bypass a gate.
 
 ## 17. Decision governance
 
@@ -2592,6 +2608,66 @@ independent review and 2,293 local checks. The
 records the proposed disposable-host paths, publish-last procedure, and
 deployment evidence still required before operational composition.
 [Current handback](review/rp11-current-approval-handback.md).
+
+**Owner decisions recorded 2026-11-29.** The current approval lives at most
+15 minutes, as a start-by deadline checked at startup; it stops no running pass
+and need not outlast one. On `oracle-test`, `/opt/freedom-blades` is selected to
+become `root:root` `0755`. That is not current host state: it awaits fresh
+observation, impact verification, rehearsal and separately authorized
+provisioning, and returns to the owner if it would disrupt
+([candidate §2.1](review/rp11-single-host-layout-issuance-candidate.md#21-checkout-parent-selected-disposition-owner-recorded-2026-11-29)).
+No gate closes and nothing operational is authorized.
+Codex R1 found the claimed guard tests missing; Claude added them on 2026-11-30.
+Codex's final re-review ran the focused selection, 213 passed, and left no
+unresolved finding
+([change log](project-management/change-log.md),
+C-RP11-OWNER-LIFETIME-PARENT-20261129).
+
+**Pre-rehearsal contract (2026-11-30).** Claude implemented an inert answer to
+Codex's pre-rehearsal findings on the candidate's §2.1 and §4–§6 and remediated
+them through R2, including enforcement of the 15-minute maximum in the inert
+issuance judgement (no startup code enforces it). Each attempt needs a fresh
+semantic review bound to its exact id. Mounts are judged from the complete
+mountinfo table, with explicit fail-closed evidence for what it cannot show; no
+procedure produces that evidence. Codex's final re-review is complete with no
+unresolved implementation or safety finding; its independent focused run was
+3,856 passed, 1 expected systemd skip, 0 failed. No host was contacted
+([handback](review/rp11-prerehearsal-contract-handback.md),
+[rehearsal contract](review/rp11-issuance-rehearsal-contract.md)). **Still open
+before any rehearsal:** a reviewed executor and residual-evidence procedure, the
+first-setup procedure and acquisition argv, and the contract preconditions,
+including separate authority. Every gate stays as it was.
+
+**Mount residual evidence (2026-11-30).** An inert, unwired precursor reports the
+four mount residuals `open` or `unsupported` and never `clear`, so the issuance
+judgement still refuses them. Codex's final re-review is complete with no
+unresolved implementation or safety finding; its independent focused run was
+4,017 passed, 1 expected systemd skip, 0 failed. No host was contacted. The
+documented limitations remain, and no gate closes
+([handback](review/rp11-mount-residual-handback.md)).
+
+**Mount residual acceptance (2026-11-30).** The owner decided that an
+`unsupported` finding may be accepted only under an explicit, reviewed, written
+trust-model record, and that every `open` finding is an unconditional stop.
+Codex R1 found two blocking trust-model defects, which Claude remediated. Codex's
+final re-review of the inert implementation left no unresolved implementation or
+safety finding; its independent focused run was 954 passed. A real-host
+attestation of the record is still required and is not designed, so the issuance
+and impact judgements refuse and the operational gate stays closed
+([handback](review/rp11-residual-acceptance-handback.md#3b-codex-final-re-review)).
+
+**Host attestation contract (2026-11-30; Codex final re-review complete).** An inert, unwired precursor states the bytes and bindings of two
+real-host records about the trust-model record: a pre-issue one, which can only
+undertake TM-7 and TM-8, and a post-release confirmation of them. Both compare the
+supplied evidence bytes. Codex's final re-review
+left no unresolved implementation or safety finding
+([handback §5a](review/rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)).
+There is no release wiring until the owner decides whether an undertaking may
+support publication and how a failed or missing confirmation is handled. It is a
+draft: no procedure or attestation exists, no host was
+observed, the judgements still refuse and every gate stays as it was. Retention,
+location, writer, attestor authority and any per-issue owner approval are
+undecided ([handback](review/rp11-host-attestation-contract-handback.md)).
 
 **G9 disposition (2026-11-27).** Codex independently accepted the
 C-1 through C-4 classifier corrections for A-6 at implementation commit

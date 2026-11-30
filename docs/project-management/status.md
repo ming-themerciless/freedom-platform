@@ -47,10 +47,96 @@ adapter passed independent review and **2,293 local tests**.
 **Local layout and issuance.** The disposable-host candidate records the
 protected paths, attended owner approval, and publish-last procedure.
 The inert checker passed independent review and **2,462 local tests**.
-Pre-publication semantic validation and host evidence precede operational
-composition.
+The subsequent inert pre-publication semantic validator passed independent
+review after remediation and **2,673 focused tests**. Host evidence and the
+remaining separately controlled gates still precede operational composition.
+The inert read-only host-fact observer then passed independent review after R1
+remediation and **3,317 focused tests**; it has not contacted a host.
 [Candidate](../review/rp11-single-host-layout-issuance-candidate.md) ·
-[Handback](../review/rp11-issuance-policy-handback.md).
+[Issuance handback](../review/rp11-issuance-policy-handback.md) ·
+[Semantic-review handback](../review/rp11-prepublication-review-handback.md) ·
+[Observer handback](../review/rp11-issuance-observer-handback.md).
+
+**Host attestation contract (2026-11-30; Codex final re-review complete).** Codex R1 found two blocking defects: a pre-release record could
+claim TM-7 and TM-8 met, and evidence digests were compared with nothing. The
+contract now has a pre-issue record (TM-1 to TM-6 outcomes; TM-7 and TM-8
+undertakings only) and a post-release confirmation, and both compare the supplied
+evidence bytes. **Final Codex disposition: no unresolved
+implementation or safety finding.** Source review accepts that the pre-issue
+record cannot state TM-7 or TM-8 complete, the post-release confirmation is
+bounded, exact evidence bytes are required with identities recomputed and
+compared whole, and the policy remains unwired with `HOST_UNATTESTED` unchanged.
+Codex's independent runs: six focused modules **2,080 passed** in 5.94s;
+observer containment with the static and filesystem scope guards **132 passed**
+in 1.56s; rejected-scope and storage guards **386 passed, 7 expected database
+skips, 2 unrelated disclosed failures** (missing local `jeepney`; approval
+procedure line 90 wording) in 6.02s; `git diff --check` clean before the runs,
+which precede this documentation-only update
+([handback §5a](../review/rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)).
+**An explicit owner decision is required first: no release wiring until the owner
+decides whether undertakings may support publication and how a failed or missing
+confirmation is handled.** Claude added
+this inert, unwired contract for the bytes and bindings of real-host records
+about the trust model, and corrected the rehearsal condition that claimed residuals
+were "cleared" (contract `rp11-issuance-rehearsal/2`). This supersedes
+statements below that the attestation's content and binding are not designed:
+they now have a draft. **No procedure or attestation exists, no host was observed,
+no layout has been observed, the `mount-residual-host-unattested` stop stays and
+no gate closes.** Retention, location, writer, who may attest and any per-issue
+owner approval are undecided.
+[Handback](../review/rp11-host-attestation-contract-handback.md).
+
+**Pre-rehearsal contract (2026-11-30; R2 remediated, Codex re-review
+complete).** Claude's inert answer to Codex's pre-rehearsal findings: observation
+and judgement of the checkout parent with impact-verification inputs, a rehearsal
+contract, and the 15-minute maximum in the inert issuance judgement. Each attempt
+now needs a fresh semantic review bound to its exact id, and mounts are judged
+from the complete mountinfo table with explicit fail-closed evidence for what it
+cannot show. **No procedure produces that evidence** and no executor exists.
+Codex's final re-review left **no unresolved implementation or safety finding**;
+its independent focused run was **3,856 passed, 1 expected systemd skip**, 0
+failed. The executor and residual-evidence procedure remain open. The selected
+parent state is not current host state and no host was contacted.
+[Handback](../review/rp11-prerehearsal-contract-handback.md) ·
+[Rehearsal contract](../review/rp11-issuance-rehearsal-contract.md).
+
+**Mount residual evidence (2026-11-30; Codex final re-review complete).**
+An inert, unwired precursor retains bounded evidence about what a mount table
+cannot show. It reports the four residuals `open` or `unsupported` and clears
+none, because a snapshot cannot establish those negatives, so the issuance
+judgement still refuses. Codex left **no unresolved implementation or safety
+finding**; its independent focused run was **4,017 passed, 1 expected systemd
+skip**, 0 failed. Synthetic fixtures only; no host was read. The documented
+limitations remain; no gate closes.
+[Handback](../review/rp11-mount-residual-handback.md).
+
+**Mount residual acceptance (2026-11-30; Codex final re-review complete).** The
+owner decided that only `unsupported` findings may be accepted, under a written
+trust-model record, and that every `open` finding stops. Claude implemented this
+inert and unwired, and remediated Codex R1's two blocking trust-model defects in
+record version `/2`. Codex's final re-review left **no unresolved implementation
+or safety finding**; its independent focused run was **954 passed**, and its
+scope guards **385 passed, 7 expected database skips, 2 unrelated disclosed
+failures**. The hard host-unattested stop remains: a real-host attestation is
+required and is not designed, so the judgements still refuse. No host was
+contacted; no gate closes.
+[Handback §3b](../review/rp11-residual-acceptance-handback.md#3b-codex-final-re-review) ·
+[Trust model](../review/rp11-mount-residual-trust-model.md).
+
+**Owner decisions recorded 2026-11-29 (documentation and two guard tests).**
+Codex R1 found that the claimed guards did not exist; Claude added them on
+2026-11-30. Codex's final re-review of that remediation ran the focused
+selection, **213 passed**, and left no unresolved finding
+([change log](change-log.md), C-RP11-OWNER-LIFETIME-PARENT-20261129). The current
+approval lives at most 15 minutes, as a start-by deadline checked at startup; it
+stops no running pass and need not outlast one. The inert issuance judgement now
+refuses a longer record; no startup code does. On `oracle-test`,
+`/opt/freedom-blades` is selected to become
+`root:root` `0755`: **not current host state**, and still subject to observation,
+impact verification, rehearsal and separately authorized provisioning, with a
+stop for a new decision if it would disrupt. No gate closes.
+[Candidate §2.1](../review/rp11-single-host-layout-issuance-candidate.md#21-checkout-parent-selected-disposition-owner-recorded-2026-11-29) ·
+[Procedure](../operations/rp11-current-approval-procedure.md#2-the-record).
 
 **G9 disposition (2026-11-27).** Codex independently accepted the
 C-1 through C-4 classifier corrections for A-6 at implementation commit

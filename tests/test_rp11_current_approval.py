@@ -310,6 +310,48 @@ def test_the_window_is_judged_at_the_supplied_instant(tmp_path: Path) -> None:
     refused("lifetime", RECORD, lambda: made.load(max_lifetime=2 * quarter - tick))
 
 
+def test_the_owner_maximum_lifetime_is_a_start_by_boundary_the_caller_supplies(
+    tmp_path: Path,
+) -> None:
+    """Owner decision, recorded 2026-11-29: at most 15 minutes (procedure §2).
+
+    **The adapter does not hold that value**; this test supplies it, as any later
+    caller must. The inert issuance judgement holds it
+    (``test_rp11_issuance_policy.py``); no start path does. Expiry is judged at the one instant given. No pass runs here, so
+    what expiry does to a running pass is not exercised: the procedure's statement
+    that it stops none is pinned as text. A change that gives the code its own
+    default or ceiling must revise this test and the procedure together."""
+    owner_maximum = timedelta(minutes=15)
+    for function in (C.load_current_inputs, C.review_proposed_publication):
+        parameter = inspect.signature(function).parameters["max_lifetime"]
+        assert parameter.default is inspect.Parameter.empty, function.__name__
+
+    made = setup(tmp_path)
+    expires = NOW + timedelta(minutes=5)
+    made.publish(issued_utc="2027-01-01T11:50:00Z", expires_utc="2027-01-01T12:05:00Z")
+    # Start-by: one microsecond of the approval left is enough to be judged current.
+    result = made.load(now=expires - timedelta(microseconds=1), max_lifetime=owner_maximum)
+    assert result.approval_expires == expires
+    refused("expired", RECORD, lambda: made.load(now=expires, max_lifetime=owner_maximum))
+
+    made.publish(issued_utc="2027-01-01T11:50:00Z", expires_utc="2027-01-01T12:05:01Z")
+    refused("lifetime", RECORD, lambda: made.load(max_lifetime=owner_maximum))
+    # No ceiling of its own: a caller that supplies more is given more.
+    made.load(max_lifetime=owner_maximum + timedelta(seconds=1))
+
+    procedure = ROOT / "docs/operations/rp11-current-approval-procedure.md"
+    section = procedure.read_text(encoding="utf-8").split("\n## 2. ", 1)[1].split("\n## ", 1)[0]
+    stated = " ".join(section.split())
+    for phrase in (
+        "**Maximum lifetime: 15 minutes**",
+        "**It is a start-by deadline, checked at startup.**",
+        "**Expiry does not stop a pass that is already running.**",
+        "which has no default and no ceiling of its own",
+        "**No startup code enforces 15 minutes.**",
+    ):
+        assert phrase in stated, phrase
+
+
 # --- binding to the run and the inputs -------------------------------------------------
 
 

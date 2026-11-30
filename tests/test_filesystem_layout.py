@@ -83,3 +83,80 @@ def test_mandatory_entry_points_reference_canonical_disposable_server_doc():
         assert "docs/operations/disposable-test-server.md" in text, (
             f"{path.relative_to(ROOT)} does not link to canonical docs/operations/disposable-test-server.md"
         )
+
+
+def _flat(path: Path) -> str:
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_agent_roles_are_canonical_and_reachable_from_the_codex_entry_point():
+    """C-AGENT-2: one canonical role rule, general rather than package-specific."""
+    canonical = _flat(ROOT / ".agents" / "AGENTS.md")
+    assert "### Implementer and reviewer roles" in canonical
+    assert "**Claude Code is the implementer.**" in canonical
+    assert "**Codex is strictly the independent reviewer.**" in canonical
+    assert "It never edits the working tree" in canonical
+
+    assert "Implementer and reviewer roles" in _flat(ROOT / "AGENTS.md")
+
+    plan = (ROOT / "docs" / "implementation-plan.md").read_text(encoding="utf-8")
+    section = " ".join(plan.split("\n### 16.4 ", 1)[1].split("\n## ", 1)[0].split())
+    assert "Implementer and reviewer roles" in section
+    assert "all work under this plan" in section
+    assert "For the active RP-11 capture-service implementation, use Claude Code" not in section
+
+
+def test_the_checkout_parent_disposition_is_recorded_as_selected_not_as_host_state():
+    """C-RP11-OWNER-LIFETIME-PARENT: ``/opt/freedom-blades`` as ``root:root`` ``0755``
+    is a selected future ``oracle-test`` disposition. It is not observed or
+    provisioned state and authorizes no host act. This reads documents only. Once
+    the host is observed or provisioned under its own authority, revise this with
+    the records."""
+    candidate = (
+        ROOT / "docs" / "review" / "rp11-single-host-layout-issuance-candidate.md"
+    ).read_text(encoding="utf-8")
+    section = " ".join(candidate.split("\n### 2.1 ", 1)[1].split("\n## ", 1)[0].split())
+    for phrase in (
+        "`/opt/freedom-blades` is to be `root:root`, mode `0755`",
+        "**This is a selected disposition, not a statement about the host.**",
+        "The last record is `ubuntu:ubuntu 755`; nothing has been observed since or changed.",
+        "It applies to `oracle-test` only",
+        "**Fresh host observation**",
+        "**Impact verification**",
+        "**Rehearsal**",
+        "**Separately authorized provisioning.**",
+        "**Stop rule.**",
+        "No alternate is approved.",
+    ):
+        assert phrase in section, phrase
+
+    handover = (ROOT / "docs" / "review" / "Handover information").read_text(encoding="utf-8")
+    decisions = " ".join(
+        handover.split("**Two owner decisions", 1)[1].split("**Local layout and issuance", 1)[0].split()
+    )
+    for phrase in (
+        "**Not current host state.**",
+        "separately authorized provisioning",
+        "No gate closes and no host act is authorized.",
+    ):
+        assert phrase in decisions, phrase
+
+    for rel in (
+        "docs/implementation-plan.md",
+        "docs/project-management/active-delivery-plan.md",
+        "docs/project-management/status.md",
+    ):
+        assert "not current host state" in _flat(ROOT / rel).lower(), rel
+
+
+def test_current_documents_give_the_reviewer_no_implementation_fallback():
+    """C-AGENT-2: with Claude unavailable, Codex reviews read-only and changes nothing."""
+    for rel in (
+        ".agents/AGENTS.md",
+        "docs/implementation-plan.md",
+        "docs/project-management/active-delivery-plan.md",
+        "docs/review/Handover information",
+    ):
+        text = _flat(ROOT / rel)
+        assert "documentation or review work" not in text, rel
+        assert "documentation/review work" not in text, rel

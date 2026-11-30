@@ -50,6 +50,35 @@ Order
 Generation
     No floor is kept. The loader's floor argument receives the record's own
     generation, so it adds nothing here.
+
+Publication review
+    ``review_proposed_publication`` judges **proposed record bytes** that are not
+    yet current, with the bundle they name at its final path (a directory named by
+    the activation id; candidate layout, C-2). The record rules, the input
+    composition and the run comparison are the ones above. It takes no keeper
+    layout, so it reads no keeper, and it asserts no anchor as current. Its
+    result identifies the bytes judged, for **publication review only**: it is
+    not an approval, not permission to publish and not a start input. A startup
+    still reads the keeper afresh and decides again, at its own instant.
+
+    The result identifies the proposed record by digest and all fifteen bundle
+    files by name and digest (``bundle``).
+
+    ``require_reviewed_publication`` compares that identity with the approved
+    digest, the staged record bytes and a bundle identity the issuer has taken
+    again from the final path, all three supplied by the caller. The review's
+    record digest must be an exact ``str`` of lowercase 64-hex before anything is
+    compared with it. Both identities, the caller's and the review's, must pass
+    ``is_bundle_identity`` before they are compared: the fifteen fixed names in
+    order, with exact built-in types. It reads no file, holds no lock and cannot
+    tell that any argument is what the caller says. In particular it **cannot tell a reverified identity from the review's
+    own, passed back**; that would check nothing. A file beyond the fifteen is
+    refused only if the caller's identity includes it, so the issuer must take it
+    from the directory's complete listing.
+
+    Not judged by a review: the keeper's layout or its separation from the
+    bundle, files beyond the fifteen, anything after the review's last recheck of
+    the bundle, and whether the window, record or A-3 state will still hold later.
 """
 
 from __future__ import annotations
@@ -65,10 +94,19 @@ from .rp11_pass_a_inputs import (
     AnchorProvenance,
     AuthenticatedAnchor,
     BoundInputs,
+    BundleIdentity,
     InputsRefused,
+    ProposedAnchor,
+    is_bundle_identity,
     load_bound_inputs,
+    review_proposed_inputs,
 )
-from .rp11_protected_files import CURRENT_APPROVAL, CurrentApprovalDirectory, ProtectedLayout
+from .rp11_protected_files import (
+    CURRENT_APPROVAL,
+    CURRENT_APPROVAL_CAP,
+    CurrentApprovalDirectory,
+    ProtectedLayout,
+)
 
 APPROVAL_SCHEMA = "rp11-current-approval/1"
 
@@ -77,9 +115,12 @@ _KEYS = (
     "operator", "pinned_commit", "issued_utc", "expires_utc",
 )
 _INACTIVE = ("revoked", "superseded", "narrowed")
+#: The record's keys that name the inputs: the fields of either kind of anchor.
+_NAMED = ("envelope_id", "envelope_sha256", "generation", "activation_id")
 _IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9 ._-]{0,63}")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 _UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 
 
@@ -91,6 +132,8 @@ class ApprovalRefused(ValueError):
         "layout", "overlap", "run", "instant", "lifetime", "not-canonical", "keys", "schema",
         "state", "revoked", "superseded", "narrowed", "value", "future", "expired",
         "activation", "operator", "commit",
+        # Publication review only.
+        "type", "size", "path", "reviewed",
     })
 
     def __init__(self, reason: str, record: str) -> None:
@@ -159,9 +202,10 @@ def _instant(value: object) -> datetime:
 
 def _judge(
     data: bytes, run: IntendedRun, now: datetime, max_lifetime: timedelta
-) -> tuple[AuthenticatedAnchor, datetime]:
-    """The anchor the record states and its expiry, only if it is active, in its
-    window and for exactly this run."""
+) -> tuple[dict, datetime, datetime]:
+    """What the record names (``_NAMED``, not yet validated), its issue instant and
+    its expiry, only if it is active, in its window and for exactly this run. Says
+    nothing about where ``data`` came from."""
     try:
         document = parse_canonical(data)
     except CanonicalError:
@@ -180,19 +224,33 @@ def _judge(
     _require(document["activation_id"] == run.activation_id, "activation")
     _require(document["operator"] == run.operator, "operator")
     _require(document["pinned_commit"] == run.pinned_commit, "commit")
+    return {key: document[key] for key in _NAMED}, issued, expires
+
+
+def _anchor(kind: type, **values):
+    """``kind(**values)``, with a malformed named value reported against the record."""
     try:
-        # The one place the provenance is asserted: the bytes came, just now, from
-        # the protected keeper directory.
-        anchor = AuthenticatedAnchor(
-            provenance=AnchorProvenance.AUTHENTICATED_CURRENT,
-            envelope_id=document["envelope_id"],
-            envelope_sha256=document["envelope_sha256"],
-            generation=document["generation"],
-            activation_id=document["activation_id"],
-        )
+        return kind(**values)
     except InputsRefused:
         raise ApprovalRefused("value", CURRENT_APPROVAL) from None
-    return anchor, expires
+
+
+def _require_request(run: IntendedRun, now: datetime, max_lifetime: timedelta) -> None:
+    _require(type(run) is IntendedRun, "run", "run")
+    _require(
+        isinstance(now, datetime) and now.utcoffset() == timedelta(0), "instant", "now"
+    )
+    _require(
+        type(max_lifetime) is timedelta and max_lifetime > timedelta(0),
+        "lifetime", "max_lifetime",
+    )
+
+
+def _require_bound_run(bound, run: IntendedRun) -> None:
+    """The records the inputs bind are for the same run as the one intended."""
+    _require(bound.activation_id == run.activation_id, "activation", "inputs")
+    _require(bound.operator == run.operator, "operator", "inputs")
+    _require(bound.pinned_commit == run.pinned_commit, "commit", "inputs")
 
 
 def load_current_inputs(
@@ -210,26 +268,21 @@ def load_current_inputs(
     ``PreflightRefused``; there is no partial result. Nothing is cached."""
     # Refuse bad arguments before touching the filesystem.
     _separate(current_layout, inputs_layout)
-    _require(type(run) is IntendedRun, "run", "run")
-    _require(
-        isinstance(now, datetime) and now.utcoffset() == timedelta(0), "instant", "now"
-    )
-    _require(
-        type(max_lifetime) is timedelta and max_lifetime > timedelta(0),
-        "lifetime", "max_lifetime",
-    )
+    _require_request(run, now, max_lifetime)
     with CurrentApprovalDirectory(current_layout) as keeper:
         data = keeper.read_current()
         # Before any byte is used.
         keeper.recheck()
-        anchor, expires = _judge(data, run, now, max_lifetime)
+        named, _issued, expires = _judge(data, run, now, max_lifetime)
+        # The one place the provenance is asserted: the bytes came, just now, from
+        # the protected keeper directory.
+        anchor = _anchor(
+            AuthenticatedAnchor, provenance=AnchorProvenance.AUTHENTICATED_CURRENT, **named
+        )
         inputs = load_bound_inputs(
             inputs_layout, anchor, plan, now=now, generation_floor=anchor.generation
         )
-        bound = inputs.bound
-        _require(bound.activation_id == run.activation_id, "activation", "inputs")
-        _require(bound.operator == run.operator, "operator", "inputs")
-        _require(bound.pinned_commit == run.pinned_commit, "commit", "inputs")
+        _require_bound_run(inputs.bound, run)
         result = CurrentBoundInputs(
             inputs=inputs, approval_sha256=sha256_hex(data), approval_expires=expires
         )
@@ -239,10 +292,119 @@ def load_current_inputs(
         return result
 
 
+# --- publication review ----------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationReview:
+    """Which unpublished bytes were judged, for which run and when.
+    **For publication review only: not an approval, not permission to publish and
+    not a start input.** It carries no bound records."""
+
+    #: Of the exact proposed record bytes: what the owner is asked to approve.
+    record_sha256: str
+    envelope_sha256: str
+    a3_snapshot_sha256: str
+    envelope_id: str
+    generation: int
+    activation_id: str
+    operator: str
+    pinned_commit: str
+    #: The record's own ``issued_utc`` and ``expires_utc``.
+    record_issued: datetime
+    record_expires: datetime
+    reviewed_at: datetime
+    #: All fifteen bundle files judged: ``(file name, SHA-256)``, ordered by name.
+    bundle: BundleIdentity
+
+
+def _record_bytes(data: object, where: str) -> bytes:
+    """``data``, if it is exact ``bytes`` of a size the keeper loader would read."""
+    _require(type(data) is bytes, "type", where)
+    _require(0 < len(data) <= CURRENT_APPROVAL_CAP, "size", where)
+    return data
+
+
+def review_proposed_publication(
+    record: bytes,
+    inputs_layout: ProtectedLayout,
+    run: IntendedRun,
+    plan,
+    *,
+    now: datetime,
+    max_lifetime: timedelta,
+) -> PublicationReview:
+    """Judge proposed record bytes and their bundle as a startup at ``now`` would
+    judge them once published, without publishing or treating them as current.
+
+    Raises ``ProtectedReadRefused``, ``ApprovalRefused``, ``InputsRefused`` or
+    ``PreflightRefused``; there is no partial result."""
+    # Refuse bad arguments and a bad record before touching the filesystem.
+    _require(type(inputs_layout) is ProtectedLayout, "layout", "layout")
+    _require_request(run, now, max_lifetime)
+    # The final path, not a staging directory.
+    _require(inputs_layout.directory.rsplit("/", 1)[1] == run.activation_id, "path", "inputs")
+    record = _record_bytes(record, "proposed")
+    named, issued, expires = _judge(record, run, now, max_lifetime)
+    reviewed = review_proposed_inputs(
+        inputs_layout, _anchor(ProposedAnchor, **named), plan, now=now
+    )
+    _require_bound_run(reviewed, run)
+    return PublicationReview(
+        record_sha256=sha256_hex(record),
+        envelope_sha256=reviewed.envelope_sha256,
+        a3_snapshot_sha256=reviewed.a3_snapshot_sha256,
+        envelope_id=reviewed.envelope_id,
+        generation=reviewed.generation,
+        activation_id=reviewed.activation_id,
+        operator=reviewed.operator,
+        pinned_commit=reviewed.pinned_commit,
+        record_issued=issued,
+        record_expires=expires,
+        reviewed_at=now,
+        bundle=reviewed.bundle,
+    )
+
+
+def require_reviewed_publication(
+    review: PublicationReview,
+    *,
+    approved_sha256: str,
+    staged: bytes,
+    verified_bundle: BundleIdentity,
+) -> None:
+    """Refuse unless the approved digest and the staged bytes are both the record
+    that was reviewed, and ``verified_bundle``, taken again from the final path, is
+    exactly the bundle that was reviewed. For use under the issue lock. Returning
+    says only that; it is not permission to swap."""
+    _require(type(review) is PublicationReview, "reviewed", "review")
+    # A review can be built by hand, so its type vouches for no field. The two
+    # trusted here, ``record_sha256`` and ``bundle``, are each required to have
+    # their form before anything is compared with them.
+    _require(_matches(_SHA256, review.record_sha256), "reviewed", "review")
+    _require(
+        type(approved_sha256) is str and approved_sha256 == review.record_sha256,
+        "reviewed", "approved",
+    )
+    _require(
+        sha256_hex(_record_bytes(staged, "staged")) == review.record_sha256, "reviewed", "staged"
+    )
+    # Both shapes before any equality: a nested object must not decide the comparison.
+    _require(is_bundle_identity(review.bundle), "reviewed", "review")
+    # Then whole-tuple equality: no digest differs.
+    _require(
+        is_bundle_identity(verified_bundle) and verified_bundle == review.bundle,
+        "reviewed", "bundle",
+    )
+
+
 __all__ = [
     "APPROVAL_SCHEMA",
     "ApprovalRefused",
     "CurrentBoundInputs",
     "IntendedRun",
+    "PublicationReview",
     "load_current_inputs",
+    "require_reviewed_publication",
+    "review_proposed_publication",
 ]

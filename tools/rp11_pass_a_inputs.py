@@ -37,6 +37,16 @@ Anchor
     older one is a known rollback. Nothing here stores it, and **no rollback or
     revocation the caller does not know of can be detected**.
 
+Publication review
+    ``review_proposed_inputs`` runs the same steps 1 to 5 for a ``ProposedAnchor``:
+    what a record that is **not yet published** names. It asserts nothing about
+    currency or source, ``load_bound_inputs`` and ``accept_envelope`` refuse it,
+    and its result carries digests and identifiers only, no bound records. It has
+    no generation floor. The result's ``bundle`` is the identity of all fifteen
+    files: each fixed file name with the digest its read was verified against,
+    ordered by name. No directory is listed, so a file beyond those fifteen is not
+    seen.
+
 Digest chain (acyclic)::
 
     records ◀─ four A-3 views ◀─ A-3 snapshot ◀─ pin envelope ◀─ anchor
@@ -74,7 +84,13 @@ from .rp11_pass_a_preflight import (
     TrustRoot,
     bind_records,
 )
-from .rp11_protected_files import SIZE_CAPS, ProtectedDirectory, ProtectedLayout, Role
+from .rp11_protected_files import (
+    FILE_NAMES,
+    SIZE_CAPS,
+    ProtectedDirectory,
+    ProtectedLayout,
+    Role,
+)
 
 ENVELOPE_SCHEMA = "rp11-pin-envelope/1"
 SNAPSHOT_SCHEMA = "rp11-a3-snapshot/1"
@@ -159,6 +175,15 @@ class AnchorProvenance(Enum):
     UNCONFIRMED = "unconfirmed"
 
 
+def _require_named(anchor: AuthenticatedAnchor | ProposedAnchor) -> None:
+    """The values either kind of anchor names are well formed."""
+    _require(
+        _identity(anchor.envelope_id) and _identity(anchor.activation_id)
+        and _digest(anchor.envelope_sha256) and _generation(anchor.generation),
+        "anchor", "anchor",
+    )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AuthenticatedAnchor:
     """What is currently expected, from outside the protected directory. No defaults."""
@@ -171,11 +196,22 @@ class AuthenticatedAnchor:
 
     def __post_init__(self) -> None:
         _require(self.provenance is AnchorProvenance.AUTHENTICATED_CURRENT, "provenance", "anchor")
-        _require(
-            _identity(self.envelope_id) and _identity(self.activation_id)
-            and _digest(self.envelope_sha256) and _generation(self.generation),
-            "anchor", "anchor",
-        )
+        _require_named(self)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProposedAnchor:
+    """What an **unpublished** record names, for publication review only. No
+    provenance and no defaults. **Not an anchor for a start**: it is unrelated to
+    ``AuthenticatedAnchor`` by type, and the startup functions refuse it."""
+
+    envelope_id: str
+    envelope_sha256: str
+    generation: int
+    activation_id: str
+
+    def __post_init__(self) -> None:
+        _require_named(self)
 
 
 # --- the pin envelope ------------------------------------------------------------------
@@ -225,10 +261,16 @@ def accept_envelope(
 
     Type and size are checked first; the digest is compared before anything is
     parsed."""
-    record = Role.PIN_ENVELOPE.value
     _require(type(anchor) is AuthenticatedAnchor, "provenance", "anchor")
     _require(_generation(generation_floor), "value", "generation_floor")
     _require(anchor.generation >= generation_floor, "rollback", "anchor")
+    return _envelope(data, anchor)
+
+
+def _envelope(data: bytes, anchor: AuthenticatedAnchor | ProposedAnchor) -> PinEnvelope:
+    """The envelope rules, the same for a current and a proposed anchor. The caller
+    has already required the exact anchor type."""
+    record = Role.PIN_ENVELOPE.value
     data = _bounded(data, Role.PIN_ENVELOPE)
     _require(sha256_hex(data) == anchor.envelope_sha256, "pins", record)
     document = _document(data, _ENVELOPE_KEYS, ENVELOPE_SCHEMA, record)
@@ -385,11 +427,22 @@ def load_bound_inputs(
     )
     _require(_generation(generation_floor), "value", "generation_floor")
     _require(anchor.generation >= generation_floor, "rollback", "anchor")
+    return _bind_directory(layout, anchor, plan, now=now)[0]
+
+
+def _bind_directory(
+    layout: ProtectedLayout,
+    anchor: AuthenticatedAnchor | ProposedAnchor,
+    plan,
+    *,
+    now: datetime,
+) -> tuple[BoundInputs, PinEnvelope]:
+    """Steps 1 to 5 of the module docstring, the one composition for startup and for
+    publication review. The caller has already required the exact anchor type. The
+    envelope returned holds the digest every file was read against."""
     with ProtectedDirectory(layout) as directory:
-        envelope = accept_envelope(
-            directory.read(Role.PIN_ENVELOPE, sha256=anchor.envelope_sha256),
-            anchor,
-            generation_floor=generation_floor,
+        envelope = _envelope(
+            directory.read(Role.PIN_ENVELOPE, sha256=anchor.envelope_sha256), anchor
         )
         records = Records(**{
             name: directory.read(Role(name), sha256=getattr(envelope.trust, f"{name}_sha256"))
@@ -417,19 +470,105 @@ def load_bound_inputs(
         # After every validation, so nothing replaced while they ran is returned
         # as bound. Keep this last.
         directory.recheck()
-        return result
+        return result, envelope
+
+
+# --- publication review ----------------------------------------------------------------
+
+
+#: One ``(file name, SHA-256)`` pair for every bundle file, ordered by name.
+BundleIdentity = tuple[tuple[str, str], ...]
+
+_BUNDLE_NAMES: tuple[str, ...] = tuple(sorted(FILE_NAMES.values()))
+
+
+def is_bundle_identity(value: object) -> bool:
+    """Whether ``value`` has exactly the form of a ``BundleIdentity``: an exact
+    tuple holding, in order, one exact pair for each fixed file name, of that name
+    as an exact ``str`` and a lowercase 64-hex digest as an exact ``str``.
+
+    Every type is required before the value is compared, so no caller-defined
+    equality, length or iteration is consulted. Says nothing about any file."""
+    return (
+        type(value) is tuple
+        and len(value) == len(_BUNDLE_NAMES)
+        and all(
+            type(entry) is tuple and len(entry) == 2
+            and type(entry[0]) is str and entry[0] == name
+            and _digest(entry[1])
+            for entry, name in zip(value, _BUNDLE_NAMES)
+        )
+    )
+
+
+def _bundle_identity(envelope: PinEnvelope) -> BundleIdentity:
+    """The identity of a bound set. Call it only for an envelope whose set was bound."""
+    digests = {
+        Role.PIN_ENVELOPE: envelope.envelope_sha256,
+        Role.A3_SNAPSHOT: envelope.a3_snapshot_sha256,
+        **envelope.views,
+        **{Role(name): getattr(envelope.trust, f"{name}_sha256") for name in RECORD_NAMES},
+    }
+    # Over every role, so a role without a digest cannot be left out silently.
+    return tuple(sorted((FILE_NAMES[role], digests[role]) for role in Role))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReviewedInputs:
+    """Which unpublished input set was judged, and the run its records bind.
+    Digests and identifiers only: **no bound records, and not a start
+    authorization.**"""
+
+    envelope_id: str
+    envelope_sha256: str
+    a3_snapshot_sha256: str
+    generation: int
+    activation_id: str
+    operator: str
+    pinned_commit: str
+    #: All fifteen files judged.
+    bundle: BundleIdentity
+
+
+def review_proposed_inputs(
+    layout: ProtectedLayout, proposed: ProposedAnchor, plan, *, now: datetime
+) -> ReviewedInputs:
+    """Judge the set ``proposed`` names exactly as ``load_bound_inputs`` would at
+    ``now``, without treating it as current, or raise.
+
+    Raises ``ProtectedReadRefused``, ``InputsRefused`` or ``PreflightRefused``."""
+    _require(type(proposed) is ProposedAnchor, "provenance", "anchor")
+    _require(
+        isinstance(now, datetime) and now.utcoffset() == timedelta(0), "instant", "now"
+    )
+    inputs, envelope = _bind_directory(layout, proposed, plan, now=now)
+    return ReviewedInputs(
+        envelope_id=inputs.envelope_id,
+        envelope_sha256=inputs.envelope_sha256,
+        a3_snapshot_sha256=inputs.a3_snapshot_sha256,
+        generation=inputs.generation,
+        activation_id=inputs.bound.activation_id,
+        operator=inputs.bound.operator,
+        pinned_commit=inputs.bound.pinned_commit,
+        bundle=_bundle_identity(envelope),
+    )
 
 
 __all__ = [
     "AnchorProvenance",
     "AuthenticatedAnchor",
     "BoundInputs",
+    "BundleIdentity",
     "InputsRefused",
     "PinEnvelope",
+    "ProposedAnchor",
     "RECORD_NAMES",
+    "ReviewedInputs",
     "VIEW_SOURCES",
     "accept_envelope",
     "authority_digest",
     "check_current_state",
+    "is_bundle_identity",
     "load_bound_inputs",
+    "review_proposed_inputs",
 ]

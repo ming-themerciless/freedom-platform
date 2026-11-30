@@ -52,8 +52,27 @@ bytes, with exactly:
 | `pinned_commit` | the 40-character implementation commit it runs |
 | `issued_utc`, `expires_utc` | `YYYY-MM-DDTHH:MM:SSZ` |
 
-The maximum lifetime is a required argument to the adapter. **No value has been
-chosen.**
+**Maximum lifetime: 15 minutes** (owner decision, recorded 2026-11-29).
+`expires_utc - issued_utc` must be at most 15 minutes.
+
+* **It is a start-by deadline, checked at startup.** A start is refused unless
+  `issued_utc <= now < expires_utc` at the instant it is judged.
+* **Expiry does not stop a pass that is already running.**
+* **The record need not stay unexpired for the whole pass** (approximately 42.5
+  minutes, a 2548 s bound). This decision adds no such requirement.
+* It changes no other window. The pass-config window, which the written A-2 and
+  the execution authorization must repeat, is separate: preflight still requires
+  the whole pass to end inside it. The A-3 snapshot's own expiry is unchanged.
+* The 15 minutes run from `issued_utc`, which is fixed before the owner is asked
+  (§3). The owner's answer, the swap, the read-back and the startup checks all
+  fall inside it. An expired record is not extended or re-dated; issue again.
+
+The maximum lifetime is a required argument to the adapter, which has no default
+and no ceiling of its own. The inert issuance checker
+(`tools/rp11_issuance_policy.py`) refuses an issue or release whose record lived
+longer than 15 minutes; it judges statements and starts nothing.
+**No startup code enforces 15 minutes.** No start path or other caller exists.
+Any later wiring or publication review must supply 15 minutes and never more.
 
 ## 3. Issuing and revoking
 
@@ -89,7 +108,8 @@ No lock is provisioned yet.
 A restore of a disk, VM image, backup or snapshot, or a rebuild from one, can
 bring back an approval that was since revoked, together with the inputs it names.
 **The code cannot detect this and will accept an unexpired restored approval.**
-This procedure is the only control.
+This procedure is the only control. The short maximum lifetime of §2 does not
+replace it: it is judged against the restored system's own clock.
 
 Before starts are enabled on the restored system:
 

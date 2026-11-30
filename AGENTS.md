@@ -17,6 +17,10 @@ Before planning, reviewing, or changing anything in this repository, read:
    test environment (`oracle-test` / `138.2.182.39`) where agents have full
    administrative (root) access for every level of isolated testing.
 
+**Roles:** Claude Code implements and owns every agent working-tree change;
+Codex only reviews, read-only, and never edits the working tree. The canonical
+rule is *Implementer and reviewer roles* in `.agents/AGENTS.md`.
+
 These documents apply to the entire repository. If they conflict, follow the
 newest current-state authority and ask a maintainer only when the conflict would
 change product scope, production safety, authorization/privacy, data authority

@@ -6,6 +6,52 @@ Production and staging mutation, real secrets and real player data remain
 outside that authority and need Peter's separate explicit, attended
 authorization.
 
+**Agent roles (all work, from 2026-11-29).** Claude Code implements and owns
+every agent working-tree change. Codex only reviews, read-only, and never edits
+the working tree. See *Implementer and reviewer roles* in `.agents/AGENTS.md`
+and the [continuation procedure](#claudecodex-continuation-procedure).
+C-AGENT-2, which records this rule, completed Codex final re-review with no
+unresolved finding. On the post-R2-remediation tree, before this
+documentation-only evidence update, Codex ran
+`tests/test_filesystem_layout.py` and `tests/web/test_p3_4_static_assets.py`:
+**126 passed in 1.02s**, with `git diff --check` clean and no conflicting or
+fallback phrase matches. This closes no operational or production gate. Details:
+[change log](../project-management/change-log.md).
+
+**Two owner decisions (recorded 2026-11-29; Codex final re-review complete).**
+Codex R1 (blocking) found that the change log claimed two guard tests that did
+not exist. Claude added them on 2026-11-30, in
+`tests/test_rp11_current_approval.py` and `tests/test_filesystem_layout.py`, and
+corrected the claim; that remediation session held the pytest command for
+approval, so it did not run them. On the post-R1-remediation tree, before this
+documentation-only evidence update, Codex ran
+`/opt/freedom-blades/runtime/venv-web/bin/python -m pytest -q -rs tests/test_rp11_current_approval.py tests/test_filesystem_layout.py tests/web/test_p3_4_static_assets.py`:
+**213 passed in 0.86s**, with `git diff --check` clean. Independent review
+confirmed that the lifetime guard correctly demonstrates a caller-supplied
+15-minute start-by boundary and the absence of an adapter default or ceiling,
+and that the parent guard correctly pins selected future `oracle-test` state,
+not observation, provisioning or authorization. **Final Codex disposition for
+C-RP11-OWNER-LIFETIME-PARENT-20261129: no unresolved finding remains.**
+
+1. **Current-approval lifetime: at most 15 minutes**, a start-by deadline checked
+   at startup. Expiry does not stop a running pass, and this adds no requirement
+   that the approval stay unexpired for the approximately 42.5-minute pass. The
+   separate pass-config window rule is unchanged. Since the 2026-11-30
+   pre-rehearsal remediation the inert issuance judgement refuses a
+   longer record; no startup code does.
+2. **Checkout parent:** for the reviewed `oracle-test` layout,
+   `/opt/freedom-blades` is **to be** `root:root` `0755`, so `ubuntu` cannot
+   rename or replace the `rp11-source` entry. **Not current host state.** It is
+   subject to fresh observation, impact verification, rehearsal and separately
+   authorized provisioning. If rehearsal shows it cannot be done without
+   disruption, **stop and return for a new decision**; no alternate path is
+   approved.
+
+Records: [procedure §2](../operations/rp11-current-approval-procedure.md#2-the-record) ·
+[candidate §2.1](rp11-single-host-layout-issuance-candidate.md#21-checkout-parent-selected-disposition-owner-recorded-2026-11-29) ·
+[change log](../project-management/change-log.md). No gate closes and no host act
+is authorized.
+
 **Local layout and issuance (2026-11-29).** Claude implemented the inert
 issuance policy checker and a candidate for the two protected directories on
 `oracle-test`. Issuance requires fresh attended owner approval of the exact
@@ -15,6 +61,31 @@ review of the inert checker with **2,462 passing local tests**. The v40
 manifest and plan hashes matched their reviewed values.
 [Layout and issuance candidate](rp11-single-host-layout-issuance-candidate.md) ·
 [handback](rp11-issuance-policy-handback.md).
+
+**Pre-publication semantic review (2026-11-29; independently reviewed).** Claude
+implemented the inert, unwired review of exact proposed approval-record bytes
+and the final-path fifteen-file input bundle without asserting that the record
+is current. It shares the startup record, envelope, input, immutable-plan and
+four-view A-3 semantics, returns a complete byte identity, and fails closed when
+the under-lock staged record or independently reverified bundle differs. Codex
+found and Claude remediated an initial record-only comparison gap, then hardened
+the public comparison against malformed and adversarial identity objects. The
+final focused selection passed **2,673 tests** with zero failures or skips.
+An additional broad guard selection had **1,177 passed, 25 expected local
+environment/database skips and 2 unrelated baseline failures** (missing local
+`jeepney`; pre-existing storage-claim wording). No blocking finding remains for
+this inert slice. [Handback](rp11-prepublication-review-handback.md).
+
+**Issuance fact observer (2026-11-29; independently reviewed).** Claude added an
+inert, unwired, read-only collector for the directory, ancestor, reserved-path,
+mount, complete bundle and keeper-record facts consumed by the issuance policy.
+Codex R1 found a containment-test defect plus mount-table binding and final ACL
+recheck timing gaps; Claude remediated all three. The final focused selection
+passed **3,317 tests with 1 expected local systemd-control skip**. A broader
+selection passed 3,338 with 8 expected local database/identity skips and only
+the previously disclosed missing-local-`jeepney` failure. No host fact was
+collected and no blocking finding remains for the inert observer.
+[Handback](rp11-issuance-observer-handback.md).
 
 **Local current approval (2026-11-28, independently reviewed).** The
 owner adopted a simpler single-server policy: an administrator-controlled
@@ -257,13 +328,114 @@ parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
 
-**Current (2026-11-29):** the next development work is a pre-publication
-semantic check of the staged bundle. It must verify the record, envelope,
-bound input records and A-3 views without treating a staged approval as
-current. Continue the Claude implementation and Codex review loop.
-Before provisioning or rehearsal, review the remaining deployment evidence
-in the [layout and issuance candidate](rp11-single-host-layout-issuance-candidate.md).
-Operational composition, SA-2, activation and Pass A retain separate gates.
+**Host attestation contract (2026-11-30; Codex final re-review complete).** Codex R1 found two blocking defects: a pre-release record could
+claim TM-7 and TM-8 met, and evidence digests were compared with nothing. The
+contract now has a pre-issue record (TM-1 to TM-6 outcomes; TM-7 and TM-8
+undertakings only) and a post-release confirmation, and both compare the supplied
+evidence bytes. **Final Codex disposition: no unresolved
+implementation or safety finding.** Source review accepts that the pre-issue
+record cannot state TM-7 or TM-8 complete, the post-release confirmation is
+bounded, exact evidence bytes are required with identities recomputed and
+compared whole, and the policy remains unwired with `HOST_UNATTESTED` unchanged.
+Codex's independent runs: six focused modules **2,080 passed** in 5.94s;
+observer containment with the static and filesystem scope guards **132 passed**
+in 1.56s; rejected-scope and storage guards **386 passed, 7 expected database
+skips, 2 unrelated disclosed failures** (missing local `jeepney`; approval
+procedure line 90 wording) in 6.02s; `git diff --check` clean before the runs,
+which precede this documentation-only update
+([handback §5a](rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)).
+**An explicit owner decision is required first: no release wiring until the owner
+decides whether undertakings may support publication and how a failed or missing
+confirmation is handled.** Claude added
+this inert, unwired contract for the bytes and bindings of real-host records
+about the trust model, and corrected the rehearsal condition that claimed residuals
+were "cleared" (contract `rp11-issuance-rehearsal/2`). This supersedes
+statements below that the attestation's content and binding are not designed:
+they now have a draft. **No procedure or attestation exists, no host was observed,
+no layout has been observed, the `mount-residual-host-unattested` stop stays and
+no gate closes.** Retention, location, writer, who may attest and any per-issue
+owner approval are undecided.
+[Handback](rp11-host-attestation-contract-handback.md).
+
+**Next for this slice:** no review finding is open. The owner's answers to
+[handback §3](rp11-host-attestation-contract-handback.md#3-undecided--not-chosen-here)
+are next; release wiring waits on the two decisions named above.
+
+**Current (2026-11-30):** the inert pre-publication semantic check is complete
+after Claude remediation and Codex re-review. The maximum approval lifetime and
+checkout-parent disposition are decided (above), and their record,
+[change log](../project-management/change-log.md) entry
+C-RP11-OWNER-LIFETIME-PARENT-20261129, passed Codex final re-review with no
+unresolved finding. Codex's pre-rehearsal review and its follow-ups were
+remediated by Claude through R2. The inert design now is:
+
+* a fresh full semantic review in each attempt, bound to that attempt's exact id;
+  a retry is a new attempt, and another attempt's review is refused even for
+  identical bytes (`attempt-started` is also a rehearsal case);
+* the complete mountinfo table judged, plus explicit fail-closed evidence for
+  what a table cannot show. **No procedure produces that evidence**, so these
+  judgements cannot pass on a real host today;
+* statements only: attempt ids and residual evidence are not verified by code.
+
+**Codex R2 final re-review is complete: no unresolved implementation or safety
+finding.** Independent focused run: **3,856 passed, 1 expected skip**
+(`tests/test_systemd_unit_control.py:1137`, no root-owned `env` executable), 0
+failed, in 22.37s; `git diff --check` clean before the run. Source review
+accepted the design above with its documented limitations. The two disclosed
+broader failures are not R2 regressions. Details:
+[handback §5a](rp11-prerehearsal-contract-handback.md) ·
+[rehearsal contract](rp11-issuance-rehearsal-contract.md).
+**Still open before any rehearsal:** a reviewed executor (none exists), the
+mount residuals (below), a written first-setup procedure and acquisition argv for
+the §2.1 impact items, and the
+[contract preconditions](rp11-issuance-rehearsal-contract.md#1-preconditions),
+including separate authority. No host was contacted; no observation,
+provisioning or rehearsal has happened. Source acquisition, real approval
+records, A-2/AUTH,
+SA-2 build or installation, service activation, `run_pass_a`, staging and
+production retain their separate gates.
+
+**Mount residual evidence (2026-11-30; Codex final re-review complete).** The
+inert, unwired `tools/rp11_mount_residual.py` retains bounded, attempt-bound
+evidence and reports each of the four residuals `open` or `unsupported`, **never
+`clear`**: none of those negatives can be established from a snapshot. R1 is
+remediated and **no unresolved implementation or safety finding remains**.
+Codex's independent focused run: **4,017 passed, 1 expected skip**
+(`tests/test_systemd_unit_control.py:1137`, no root-owned `env` executable), 0
+failed, in 23.78s; `git diff --check` clean before the run, which precedes this
+documentation-only update. The issuance judgement still refuses all four and the
+gate stays open. Synthetic process trees only; nothing was read from any host.
+The [documented limitations](rp11-mount-residual-handback.md#4-limits-and-choices-to-check)
+remain. Its §5 owner decision is made (next paragraph).
+
+**Mount residual acceptance (2026-11-30; Codex final re-review complete).**
+Owner decision: a finding may be accepted only when `unsupported`, under an
+explicit, reviewed, written
+[trust-model record](rp11-mount-residual-trust-model.md); every `open` finding
+stops. Claude implemented it, inert and unwired: the issuance judgement re-reads
+retained bytes and recomputes the findings, and no clearance can be stated.
+Codex R1 found two blocking trust-model defects (TM-2 omitted `CAP_SETFCAP`;
+TM-1 contradicted TM-5 on entering mount namespaces), remediated by Claude in
+record version `/2`.
+
+**Final Codex disposition on version `/2`: no unresolved implementation or safety
+finding.** Source review accepted R1-1 (a fail-closed capability exception) and
+R1-2 (protected-namespace wording aligned with TM-5). Codex's independent runs:
+the five focused modules, **954 passed** in 4.40s; the two scope guards, **385
+passed, 7 expected database skips, 2 failed**, both unrelated and already
+disclosed (local `jeepney` missing; the "nothing is saved" wording at
+[approval procedure](../operations/rp11-current-approval-procedure.md) line 90),
+in 5.96s. `git diff --check` was clean before these runs, which precede this
+documentation-only update.
+[Handback §3b](rp11-residual-acceptance-handback.md#3b-codex-final-re-review).
+
+**The hard host-unattested stop remains.** A real-host attestation of the
+record's assumptions is still required and is not designed, so every issue,
+release and impact judgement refuses with `mount-residual-host-unattested`; the
+operational gate stays closed and no host was contacted. TM-2 tolerates only
+`CAP_NET_BIND_SERVICE`; a real host may not meet that (not observed), and
+widening it is a reviewed, owner-level change. The review verifies no kernel or
+host behaviour and grants nothing.
 
 **Policy record (2026-11-28; supersedes the 2026-11-27 paragraph below where they
 differ).** Peter approved Codex's recommendations on the candidate's policy
@@ -431,19 +603,22 @@ is clear. The workflow is specified in
 
 ### Claude/Codex continuation procedure
 
-For each authorized implementation slice, check that Claude Code is available,
-give Claude the bounded implementation task, and independently inspect the
-diff and tests as Codex. Send concrete findings to Claude, review its
-remediation, and repeat implementation/review/test cycles until no blocking
-finding remains and required tests pass. Do not ask Peter to proceed between
-steps already authorized within the slice. Keep the work inside the accepted
-scope and host boundary. If a real authority or external dependency blocks a
-step, finish independent authorized work and record the exact blocker and next
-action; never bypass the gate or acquire source through an unapproved route.
-Continue across authorized non-production slices until that implementation
-task and its required tests are complete. If Claude is unavailable, record it
-as a blocker and continue independent documentation/review work; do not
-silently substitute another implementation owner.
+This applies to all work, not only RP-11. For each authorized implementation
+slice, check that Claude Code is available. Claude makes every working-tree
+change, including test fixes, remediation and documentation or evidence
+updates. Codex independently inspects the diff, tests and safety boundaries
+read-only and never edits the working tree. Every Codex finding goes back to
+Claude; Claude returns the change; Codex re-reviews. Repeat until Codex reports
+no unresolved finding and the required tests pass. Do not ask Peter to proceed
+between steps already authorized within the slice. Keep the work inside the
+accepted scope and host boundary. If a real authority or external dependency
+blocks a step, finish independent authorized work within the agent's role,
+report the exact blocker and next action (Claude records them), and never bypass
+the gate or acquire source through an unapproved route. Continue across
+authorized non-production slices until that implementation task and its
+required tests are complete. If Claude is unavailable, Codex reports the blocker
+and may continue read-only review; it does not substitute as implementer. The
+canonical rule is *Implementer and reviewer roles* in `.agents/AGENTS.md`.
 
 Current gates (2026-11-27): G6 is technically complete. G9/A-6 is met for v39.
 RP-10, G10/A-2/AUTH and actual `run_pass_a` remain open. G7 measurement and
@@ -456,7 +631,8 @@ tree and unrelated in-progress changes; do not reset or clean it.
 
 **New-session resume:** when Peter starts a new session with “proceed,” resume
 from the immediate next action above, read the governing docs listed in
-`AGENTS.md`, and continue authorized work without asking whether to proceed.
+`AGENTS.md`, and continue authorized work, in the agent's own role (Claude
+implements; Codex reviews), without asking whether to proceed.
 The focused-test sync above does not grant G1 exact-source acquisition or any
 production gate; those remain separately governed.
 

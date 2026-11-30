@@ -951,6 +951,51 @@ PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR = frozenset({
 })
 
 
+#: The RP-11 issuance fact observer **review precursor** (2026-11-29): a read-only
+#: reader of the facts the policy above judges, which nothing imports; declaring it
+#: permits its presence for review and grants no host observation. One file, not a
+#: prefix.
+PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR = frozenset({
+    "tools/rp11_issuance_observer.py",
+})
+
+
+#: The RP-11 issuance rehearsal contract **review precursor** (2026-11-30): data and
+#: a pure judge of stated evidence, which nothing imports and which executes
+#: nothing; declaring it permits its presence for review and grants no rehearsal.
+#: One file, not a prefix.
+PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR = frozenset({
+    "tools/rp11_issuance_contract.py",
+})
+
+
+#: The RP-11 mount residual evidence **review precursor** (2026-11-30): a read-only
+#: reader of a stated process tree and a pure judge of what it retained, which
+#: nothing imports and which clears no residual; declaring it permits its presence
+#: for review and grants no host observation. One file, not a prefix.
+PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR = frozenset({
+    "tools/rp11_mount_residual.py",
+})
+
+
+#: The RP-11 mount residual acceptance **review precursor** (2026-11-30): a pure
+#: judge of retained bytes under one pinned trust-model record, imported only by the
+#: unwired policy; declaring it permits its presence for review and attests no host.
+#: One file, not a prefix.
+PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR = frozenset({
+    "tools/rp11_residual_acceptance.py",
+})
+
+
+#: The RP-11 host attestation contract **review precursor** (2026-11-30): a pure
+#: judge of stated attestation bytes, which nothing imports, which builds no
+#: attestation and lifts no refusal; declaring it permits its presence for review
+#: and attests no host. One file, not a prefix.
+PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR = frozenset({
+    "tools/rp11_host_attestation_contract.py",
+})
+
+
 #: The Route 3 manager/Polkit adapter slice (active delivery plan, 2026-10-12):
 #: an application-owned boundary and its system-bus adapter. It is inactive in
 #: bot, web and worker production configuration; only the controlled `start` and
@@ -1208,6 +1253,16 @@ def scope_violation(path: str) -> str | None:
         return None
     if path in PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR:
         return None
+    if path in PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR:
+        return None
     if path.startswith("adapters/web/templates/"):
         if path in PERMITTED_TEMPLATES:
             return None
@@ -1393,6 +1448,86 @@ def test_the_rp11_issuance_policy_precursor_allowlist_is_narrow() -> None:
         assert scope_violation(neighbour) is not None, neighbour
 
 
+def test_the_rp11_issuance_observer_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_issuance_observer.py"})
+    assert PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_issuance_observer.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_issuance_observer_extra.py",
+        "tools/rp11_issuance_observer/__init__.py",
+        "tools/rp11_issuance_collector.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_issuance_contract_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_issuance_contract.py"})
+    assert PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_issuance_contract.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_issuance_contract_extra.py",
+        "tools/rp11_issuance_contract/__init__.py",
+        "tools/rp11_issuance_executor.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_mount_residual_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_mount_residual.py"})
+    assert PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_mount_residual.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_mount_residual_extra.py",
+        "tools/rp11_mount_residual/__init__.py",
+        "tools/rp11_mount_clearance.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_residual_acceptance_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_residual_acceptance.py"})
+    assert PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_residual_acceptance.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_residual_acceptance_extra.py",
+        "tools/rp11_residual_acceptance/__init__.py",
+        "tools/rp11_host_attestation.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_host_attestation_contract_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_host_attestation_contract.py"})
+    assert PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_host_attestation_contract.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_host_attestation_contract_extra.py",
+        "tools/rp11_host_attestation_contract/__init__.py",
+        "tools/rp11_host_attestor.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
 def test_the_rp11_a3_projection_precursor_allowlist_is_narrow() -> None:
     """One exact module, in its own list, and no neighbour of it is permitted."""
     precursor = frozenset({"tools/rp11_a3_projection.py"})
@@ -1510,6 +1645,15 @@ PRODUCTION_ALLOWLISTS = {
     "PERMITTED_RP11_A3_PROJECTION_PRECURSOR": PERMITTED_RP11_A3_PROJECTION_PRECURSOR,
     "PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR": PERMITTED_RP11_CURRENT_APPROVAL_PRECURSOR,
     "PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR": PERMITTED_RP11_ISSUANCE_POLICY_PRECURSOR,
+    "PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR": PERMITTED_RP11_ISSUANCE_OBSERVER_PRECURSOR,
+    "PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR": PERMITTED_RP11_ISSUANCE_CONTRACT_PRECURSOR,
+    "PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR": PERMITTED_RP11_MOUNT_RESIDUAL_PRECURSOR,
+    "PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR": (
+        PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR
+    ),
+    "PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR": (
+        PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR
+    ),
 }
 
 

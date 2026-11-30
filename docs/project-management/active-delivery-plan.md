@@ -17,12 +17,44 @@ Owner and acceptance authority: Peter Duscha
   architecture or production activation.
 - Use one concise handback per slice. Historical prompts and remediation
   records are evidence, not current authority.
-- For the accepted RP-11 work, use the Claude implementation/remediation and
-  Codex independent review loop in [implementation-plan §16.4](../implementation-plan.md#164-claude-implementation-and-codex-review-loop).
+- For all work, Claude Code implements and owns every agent working-tree change;
+  Codex only reviews, read-only. Every Codex finding returns to Claude and is
+  re-reviewed until clear. The rule is in `.agents/AGENTS.md` (*Implementer and
+  reviewer roles*); the loop is
+  [implementation-plan §16.4](../implementation-plan.md#164-claude-implementation-and-codex-review-loop).
   Do not ask Peter to proceed between steps already within the authorized
   slice. Respect all separate operational and production gates.
 
 ## Current delivery position
+
+**Host attestation contract (2026-11-30; Codex final re-review complete).** Codex R1 found two blocking defects: a pre-release record could
+claim TM-7 and TM-8 met, and evidence digests were compared with nothing. The
+contract now has a pre-issue record (TM-1 to TM-6 outcomes; TM-7 and TM-8
+undertakings only) and a post-release confirmation, and both compare the supplied
+evidence bytes. **Final Codex disposition: no unresolved
+implementation or safety finding.** Source review accepts that the pre-issue
+record cannot state TM-7 or TM-8 complete, the post-release confirmation is
+bounded, exact evidence bytes are required with identities recomputed and
+compared whole, and the policy remains unwired with `HOST_UNATTESTED` unchanged.
+Codex's independent runs: six focused modules **2,080 passed** in 5.94s;
+observer containment with the static and filesystem scope guards **132 passed**
+in 1.56s; rejected-scope and storage guards **386 passed, 7 expected database
+skips, 2 unrelated disclosed failures** (missing local `jeepney`; approval
+procedure line 90 wording) in 6.02s; `git diff --check` clean before the runs,
+which precede this documentation-only update
+([handback §5a](../review/rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)).
+**An explicit owner decision is required first: no release wiring until the owner
+decides whether undertakings may support publication and how a failed or missing
+confirmation is handled.** Claude added
+this inert, unwired contract for the bytes and bindings of real-host records
+about the trust model, and corrected the rehearsal condition that claimed residuals
+were "cleared" (contract `rp11-issuance-rehearsal/2`). This supersedes
+statements below that the attestation's content and binding are not designed:
+they now have a draft. **No procedure or attestation exists, no host was observed,
+no layout has been observed, the `mount-residual-host-unattested` stop stays and
+no gate closes.** Retention, location, writer, who may attest and any per-issue
+owner approval are undecided.
+[Handback](../review/rp11-host-attestation-contract-handback.md).
 
 **RP-11 single-host development, 2026-11-29.** D-1 through D-10 are approved
 policy. The inert D-1 validator passed 979 focused checks after independent
@@ -32,9 +64,53 @@ the dependent pins passed. The subsequent inert preflight, protected-input,
 A-3 projection and local approval slices passed independent review. Local
 approval implements the chosen single-server policy. The proposed protected
 paths and administrator issuance sequence are recorded for the disposable host.
-Operational entry remains gated on pre-publication semantic validation and
-host evidence.
-[Layout and issuance candidate](../review/rp11-single-host-layout-issuance-candidate.md).
+The inert pre-publication semantic validator passed independent review after
+three Claude remediation rounds and **2,673 focused checks**. Operational entry
+remains gated on host evidence; the inert read-only observer for that evidence
+passed independent review after remediation and **3,317 focused checks** but
+has not contacted a host. Operational entry also remains gated on the separately controlled issuance,
+authority, build, installation, activation and execution steps.
+**Owner decisions recorded 2026-11-29:** the current approval lives at most
+15 minutes as a start-by deadline checked at startup (it stops no running pass
+and need not outlast one; the inert issuance judgement now refuses a longer
+record, no startup code does); and on `oracle-test`
+`/opt/freedom-blades` is **selected to become** `root:root` `0755`. That is not
+current host state. It awaits fresh observation, impact verification, rehearsal
+and separately authorized provisioning, and returns to the owner if it cannot be
+done without disruption
+([candidate §2.1](../review/rp11-single-host-layout-issuance-candidate.md#21-checkout-parent-selected-disposition-owner-recorded-2026-11-29)).
+Codex R1 found the claimed guard tests missing; Claude added them on 2026-11-30.
+Codex's final re-review ran the focused selection, **213 passed**, and left no
+unresolved finding
+([change log](change-log.md), C-RP11-OWNER-LIFETIME-PARENT-20261129).
+**Mount residual evidence (2026-11-30):** an inert, unwired precursor that clears
+none of the four residuals. Codex's final re-review is complete with **no
+unresolved implementation or safety finding**; its independent focused run was
+**4,017 passed, 1 expected systemd skip**, 0 failed. The documented limitations
+remain and the gate stays open.
+**Mount residual acceptance (2026-11-30):** the owner decided that only
+`unsupported` findings may be accepted, under a written trust-model record.
+Claude remediated Codex R1's two blocking trust-model findings. Codex's final
+re-review of the inert slice left **no unresolved implementation or safety
+finding** (954 focused passed)
+([handback §3b](../review/rp11-residual-acceptance-handback.md#3b-codex-final-re-review)).
+The real-host attestation it requires is not designed, so the judgements still
+refuse and the gate stays closed.
+
+**Pre-rehearsal contract (2026-11-30):** inert and remediated by Claude through
+R2: a fresh semantic review per attempt bound to its exact id, and the complete
+mountinfo table with explicit fail-closed residual evidence, for which no
+procedure exists. Codex's final re-review is complete with **no unresolved
+implementation or safety finding**; its independent focused run was **3,856
+passed, 1 expected systemd skip**, 0 failed. No host was contacted
+([handback](../review/rp11-prerehearsal-contract-handback.md),
+[rehearsal contract](../review/rp11-issuance-rehearsal-contract.md)). **Still
+open before any rehearsal:** a reviewed executor and residual-evidence
+procedure, the first-setup procedure and acquisition argv, and the contract
+preconditions, including separate authority.
+[Layout and issuance candidate](../review/rp11-single-host-layout-issuance-candidate.md) ·
+[semantic-review handback](../review/rp11-prepublication-review-handback.md) ·
+[observer handback](../review/rp11-issuance-observer-handback.md).
 
 **Production baseline.** Ubuntu 26.04.1, Ubuntu Python 3.14.4 and Ubuntu
 PostgreSQL 18.6 are current; the attended Ubuntu continuation and the Lavalink

@@ -651,6 +651,28 @@ handbacks, reviews, evidence records and snapshots not linked as current are
 historical evidence only. Do not revive their restrictions or closure machinery
 because they remain in the repository.
 
+### Implementer and reviewer roles
+
+This is the general rule for all work in this repository, not only for one
+package. It applies to work from 2026-11-29 onward and supersedes any earlier
+tool allocation for that work. Earlier records of who did what stand unchanged.
+
+- **Claude Code is the implementer.** It makes every agent working-tree change:
+  implementation, tests, remediation, documentation and evidence.
+- **Codex is strictly the independent reviewer.** Its review is read-only. It
+  never edits the working tree, implements or remediates, and that includes test
+  fixes, documentation and evidence.
+- Codex returns every finding to Claude. Claude remediates and returns the
+  change, and Codex re-reviews it. Repeat until Codex reports no unresolved
+  finding and the required tests pass.
+- If Claude is unavailable, Codex reports that blocker and may continue only
+  read-only review. Neither Codex nor another agent substitutes as implementer.
+- These roles allocate work and expand no authority. They add no scope, host
+  access or operational or production permission, close no gate, and do not
+  change when independent review is required or who decides a gate.
+
+`docs/implementation-plan.md` §16.4 gives the working loop.
+
 ### Before editing
 
 1. inspect `git status` and preserve unrelated changes;

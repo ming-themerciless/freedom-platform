@@ -28,8 +28,10 @@ from tests.test_rp11_activation_marker import (
     marker_document,
     pin_version_3,
     pin_version_4,
+    pin_version_5,
     under_version_3,
     under_version_4,
+    under_version_5,
 )
 from tests.test_rp11_host_attestation_contract import (
     EVIDENCE,
@@ -415,8 +417,9 @@ def test_the_record_states_the_selected_paths_owners_modes_and_object_rules() ->
 def test_the_record_states_policy_and_claims_no_observation_or_confirmation() -> None:
     stated = " ".join(tm_8().split())
     for phrase in (
-        "**No writer or loader exists, none of these objects is provisioned, none has been "
-        "observed on a real host, and nothing saves these bytes today.**",
+        "**No writer exists, the only loader is the unwired content load of §2, none of "
+        "these objects is provisioned, none has been observed on a real host, and nothing "
+        "saves these bytes today.**",
         "confirmed only as of the confirmation observation, for bytes already kept then",
         "**no confirmation covers a named set directory or its files**",
         "it is never shown for the activation marker",
@@ -460,7 +463,10 @@ def version_3_set(layers: int, under=under_version_3) -> tuple[dict[str, bytes],
     ],
 )
 @pytest.mark.parametrize("judgement", [retained, pre_publication])
-@pytest.mark.parametrize("under", [under_version_3, under_version_4], ids=["version-3", "version-4"])
+@pytest.mark.parametrize(
+    "under", [under_version_3, under_version_4, under_version_5],
+    ids=["version-3", "version-4", "version-5"],
+)
 def test_a_set_naming_a_superseded_trust_model_is_refused(
     judgement, under, layers, expected
 ) -> None:
@@ -470,8 +476,10 @@ def test_a_set_naming_a_superseded_trust_model_is_refused(
 
 @pytest.mark.parametrize("judgement", [retained, pre_publication])
 @pytest.mark.parametrize(
-    ("under", "pin"), [(under_version_3, pin_version_3), (under_version_4, pin_version_4)],
-    ids=["version-3", "version-4"],
+    ("under", "pin"),
+    [(under_version_3, pin_version_3), (under_version_4, pin_version_4),
+     (under_version_5, pin_version_5)],
+    ids=["version-3", "version-4", "version-5"],
 )
 def test_a_superseded_set_differs_in_the_pin_alone(judgement, monkeypatch, under, pin) -> None:
     files, marker = version_3_set(3, under)

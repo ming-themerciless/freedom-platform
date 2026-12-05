@@ -143,6 +143,8 @@ class ObservationRefused(ValueError):
     REASONS = frozenset({
         "request", "missing", "inaccessible", "symlink", "type", "links", "size",
         "extra-entry", "unbounded", "ambiguous", "changed",
+        # The evidence set content load only: observed facts fall short of policy.
+        "policy",
     })
     SUBJECTS = frozenset({
         "request", "keeper", "bundle-root", "bundle", "reserved", "mount-table",

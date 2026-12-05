@@ -1692,34 +1692,748 @@ def test_an_interruption_leaves_no_descriptor(world: World, monkeypatch, functio
     assert len(os.listdir("/proc/self/fd")) == before
 
 
+# --- the content load ------------------------------------------------------------------
+
+
+def body(name: str) -> bytes:
+    """Distinct invented bytes for each file, so that a mixed-up result shows."""
+    return f"synthetic content of {name}\n".encode()
+
+
+def refill(world: World, name: str, data: bytes) -> None:
+    path = world.directory / name
+    os.chmod(path, 0o600)
+    path.write_bytes(data)
+    seal(path)
+
+
+@pytest.fixture
+def loadable(world: World, monkeypatch) -> World:
+    """A temporary set that passes the whole filesystem judgement."""
+    for name in NAMES:
+        refill(world, name, body(name))
+    accept_this_user(world, monkeypatch)
+    return world
+
+
+def load(**ids):
+    return H.load_evidence_set(**{**IDS, **ids})
+
+
+def load_refused(reason: str, subject: str) -> O.ObservationRefused:
+    """The autouse fixture counts descriptors; this counts them at the refusal."""
+    before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        load()
+    assert (caught.value.reason, caught.value.subject) == (reason, subject)
+    assert "synthetic content" not in f"{caught.value} {caught.value.args}"
+    assert len(os.listdir("/proc/self/fd")) == before
+    return caught.value
+
+
+def never_read(monkeypatch) -> None:
+    monkeypatch.setattr(H, "_read_content", lambda *a: pytest.fail("content read"))
+
+
+def test_the_load_returns_every_file_exactly_and_in_order(loadable: World) -> None:
+    found = load()
+    assert type(found) is tuple and len(found) == 17
+    assert all(
+        type(one) is S.EvidenceFile and type(one.name) is str and type(one.raw) is bytes
+        for one in found
+    )
+    assert [one.name for one in found] == list(NAMES) == sorted(S.SET_FILES)
+    assert [one.raw for one in found] == [body(name) for name in NAMES]
+    # The exact form the pure semantic policy takes: its listing check is clean.
+    held, listing_problems = S._listing(found)
+    assert listing_problems == [] and held == {name: body(name) for name in NAMES}
+
+
+def test_loading_verifies_nothing_and_removes_no_blocker(loadable: World, monkeypatch) -> None:
+    """Invented bytes that are no record at all load; nothing parses, hashes or
+    judges them, and the judgement of the same set keeps every blocker."""
+    def forbidden(*args, **kwargs):
+        raise AssertionError("semantic use")
+
+    for name in (
+        "pre_publication_problems", "retained_activation_problems", "_set_problems",
+        "_manifest", "parse_canonical", "_sha", "set_identity",
+    ):
+        monkeypatch.setattr(S, name, forbidden)
+    monkeypatch.setattr(hashlib, "sha256", forbidden)
+    load()
+    assert judged(loadable.observe()) == BLOCKERS == H.BLOCKERS
+    assert "evidence-set-content-unverified" in H.BLOCKERS
+
+
+def test_no_argument_of_the_load_selects_or_relaxes_anything() -> None:
+    parameters = inspect.signature(H.load_evidence_set).parameters
+    assert list(parameters) == ["activation_id", "attempt_id"]
+    for parameter in parameters.values():
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        assert parameter.default is inspect.Parameter.empty
+
+
+@pytest.mark.parametrize(("field", "value"), BAD_IDS)
+def test_an_inexact_identifier_reads_nothing(field, value, monkeypatch) -> None:
+    for name in ("_read_mount_table", "_walk", "_read_content"):
+        monkeypatch.setattr(H, name, lambda *a: pytest.fail("read"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        load(**{field: value})
+    assert (caught.value.reason, caught.value.subject) == ("request", "request")
+
+
+def test_the_load_without_a_selected_tree_opens_nothing(monkeypatch) -> None:
+    monkeypatch.setattr(H, "_walk", lambda *a: pytest.fail("walked"))
+    load_refused("missing", "mount-table")
+
+
+@pytest.mark.parametrize(
+    "ids", [{"attempt_id": OTHER_ATTEMPT}, {"activation_id": ACTIVATION[:-1] + "e"}]
+)
+def test_only_the_exact_named_set_is_loaded(loadable: World, ids) -> None:
+    with pytest.raises(O.ObservationRefused) as caught:
+        load(**ids)
+    assert (caught.value.reason, caught.value.subject) == ("missing", "evidence-set")
+
+
+def test_the_order_of_the_load(loadable: World, monkeypatch) -> None:
+    order: list[str] = []
+    for name in (
+        "_read_mount_table", "_walk", "_list_set", "_hold_entry", "evidence_set_problems",
+        "_read_content", "_recheck_entry", "_recheck_directories", "_release",
+    ):
+        real = getattr(H, name)
+
+        def spy(*args, real=real, name=name, **kwargs):
+            order.append(name)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(H, name, spy)
+    load()
+    assert order == [
+        "_read_mount_table", "_walk", "_walk", "_list_set", *["_hold_entry"] * 17,
+        "_list_set", "evidence_set_problems", *["_read_content"] * 34,
+        *["_recheck_entry"] * 17, "_list_set", "_recheck_directories",
+        "_read_mount_table", "_release",
+    ]
+
+
+def test_nothing_is_observed_after_the_second_table_reading_of_a_load(
+    loadable: World, monkeypatch
+) -> None:
+    after: list[str] = []
+    state = {"second": False}
+    real_read = H._read_mount_table
+    reads: list[int] = []
+
+    def reading(path):
+        reads.append(1)
+        result = real_read(path)
+        state["second"] = len(reads) == 2
+        return result
+
+    monkeypatch.setattr(H, "_read_mount_table", reading)
+    for name in (
+        "_walk", "_list_set", "_hold_entry", "_recheck_entry", "_recheck_directories",
+        "_relist_set", "_entry", "_fstat", "_posix_acl", "_open", "_read_content",
+        "evidence_set_problems",
+    ):
+        real = getattr(H, name)
+
+        def spy(*args, real=real, name=name, **kwargs):
+            if state["second"]:
+                after.append(name)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(H, name, spy)
+    monkeypatch.setattr(os, "scandir", _spy_scandir(state, after))
+    load()
+    assert len(reads) == 2 and state["second"] and after == []
+
+
+def test_content_is_read_only_from_the_held_set_descriptors(
+    loadable: World, monkeypatch
+) -> None:
+    opened: dict[int, str] = {}
+    flags_seen: list[int] = []
+    preads: list[tuple[str, int, int]] = []
+    real_open, real_pread, real_read = os.open, os.pread, os.read
+
+    def spy_open(name, flags, *args, **kwargs):
+        fd = real_open(name, flags, *args, **kwargs)
+        opened[fd] = str(name)
+        flags_seen.append(flags)
+        return fd
+
+    def spy_pread(fd, size, offset):
+        preads.append((opened[fd], size, offset))
+        return real_pread(fd, size, offset)
+
+    def spy_read(fd, size):
+        assert opened[fd] == str(loadable.table)
+        return real_read(fd, size)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("other content access")
+
+    monkeypatch.setattr(os, "open", spy_open)
+    monkeypatch.setattr(os, "pread", spy_pread)
+    monkeypatch.setattr(os, "read", spy_read)
+    for name in ("readv", "preadv", "sendfile", "copy_file_range", "splice", "fdopen",
+                 "readlink", "getxattr", "listdir", "walk", "lseek", "dup"):
+        monkeypatch.setattr(os, name, forbidden)
+    monkeypatch.setattr(builtins, "open", forbidden)
+    monkeypatch.setattr(io, "open", forbidden)
+    monkeypatch.setattr(mmap, "mmap", forbidden)
+    load()
+    monkeypatch.undo()
+    for flags in flags_seen:
+        assert flags & os.O_NOFOLLOW and flags & os.O_ACCMODE == os.O_RDONLY
+        assert not flags & (os.O_CREAT | os.O_TRUNC | os.O_APPEND)
+    assert [n for n in opened.values() if n in NAMES] == list(NAMES)
+    # Each file twice: all of it and its end, never more than one byte beyond.
+    expected = []
+    for name in NAMES:
+        size = len(body(name))
+        expected += [(name, size + 1, 0), (name, 1, size)]
+    assert preads == expected * 2
+
+
+def test_loading_changes_nothing_that_is_compared(loadable: World) -> None:
+    paths = (
+        loadable.above, loadable.root, loadable.directory, loadable.table,
+        *(loadable.directory / name for name in NAMES),
+    )
+
+    def snapshot() -> list:
+        return [
+            (str(p), i.st_mode, i.st_size, i.st_nlink, i.st_mtime_ns, i.st_ctime_ns)
+            for p in paths for i in (os.lstat(p),)
+        ]
+
+    before = snapshot()
+    load()
+    assert snapshot() == before
+
+
+def test_nothing_is_cached_between_loads(loadable: World) -> None:
+    first = load()
+    refill(loadable, "marker.json", b"another synthetic marker\n")
+    second = load()
+    index = NAMES.index("marker.json")
+    assert first[index].raw == body("marker.json")
+    assert second[index].raw == b"another synthetic marker\n"
+
+
+# --- the load's bounds -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_an_empty_file_loads_nothing(loadable: World, monkeypatch, name) -> None:
+    refill(loadable, name, b"")
+    never_read(monkeypatch)
+    load_refused("size", "evidence-set-file")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_file_one_byte_over_its_own_cap_loads_nothing(
+    loadable: World, monkeypatch, name
+) -> None:
+    path = loadable.directory / name
+    os.chmod(path, 0o600)
+    os.truncate(path, S.SET_FILES[name] + 1)
+    seal(path)
+    never_read(monkeypatch)
+    load_refused("size", "evidence-set-file")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["candidate.json", "marker.json", "mount-table.json", "mount-snapshot.json",
+     "owner-approval.json", "evidence-tm-8.bin"],
+)
+@pytest.mark.parametrize("which", ["one", "cap"])
+def test_a_file_at_either_bound_loads_whole(loadable: World, name, which) -> None:
+    size = 1 if which == "one" else S.SET_FILES[name]
+    data = (b"s" * (size - 1)) + b"!"
+    refill(loadable, name, data)
+    assert load()[NAMES.index(name)].raw == data
+
+
+@pytest.mark.parametrize("size", [1, O._CHUNK - 1, O._CHUNK, O._CHUNK + 1, 3 * O._CHUNK])
+def test_the_reader_returns_exactly_the_size_across_chunks(tmp_path: Path, size) -> None:
+    data = bytes(n % 251 for n in range(size))
+    path = tmp_path / "file"
+    path.write_bytes(data)
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.lseek(fd, 0, os.SEEK_END)  # the offset is explicit
+        assert H._read_content(fd, size) == data
+        for wrong in (size - 1, size + 1):
+            with pytest.raises(O.ObservationRefused) as caught:
+                H._read_content(fd, wrong)
+            assert caught.value.reason == "changed"
+    finally:
+        os.close(fd)
+
+
+def test_partial_reads_are_continued(loadable: World, monkeypatch) -> None:
+    real = os.pread
+    monkeypatch.setattr(os, "pread", lambda fd, size, offset: real(fd, min(size, 3), offset))
+    assert [one.raw for one in load()] == [body(name) for name in NAMES]
+
+
+def test_an_endless_file_is_read_no_further_than_one_byte_beyond(
+    loadable: World, monkeypatch
+) -> None:
+    asked: list[tuple[int, int]] = []
+
+    def endless(fd, size, offset):
+        asked.append((size, offset))
+        assert len(asked) < 100
+        return b"x" * size
+
+    monkeypatch.setattr(os, "pread", endless)
+    load_refused("changed", "evidence-set-file")
+    assert asked == [(len(body(NAMES[0])) + 1, 0)]
+
+
+@pytest.mark.parametrize("reading", [1, 2])
+@pytest.mark.parametrize("target", [0, 8, 16])
+@pytest.mark.parametrize("fault", ["short", "extra", "other-bytes", "oserror"])
+def test_a_faulty_read_yields_nothing(
+    loadable: World, monkeypatch, reading, target, fault
+) -> None:
+    """``other-bytes`` of the right length is what only the second reading shows:
+    on the first it differs from the second, and on the second from the first."""
+    real = H._read_content
+    real_pread = os.pread
+    calls: list[int] = []
+    mine = (reading - 1) * 17 + target + 1
+
+    def faulty(fd, size, offset):
+        data = real_pread(fd, size, offset)
+        if fault == "oserror":
+            raise OSError(5, "synthetic")
+        if fault == "short":
+            return data[:-1] if offset == 0 else b""
+        if fault == "extra":
+            return data + b"+" if offset == 0 else data
+        return data.swapcase()
+
+    def reader(fd, size):
+        calls.append(1)
+        with monkeypatch.context() as inner:
+            if len(calls) == mine:
+                inner.setattr(os, "pread", faulty)
+            return real(fd, size)
+
+    monkeypatch.setattr(H, "_read_content", reader)
+    load_refused("inaccessible" if fault == "oserror" else "changed", "evidence-set-file")
+    assert len(calls) >= mine
+
+
+@pytest.mark.parametrize("raised", [KeyboardInterrupt, SystemExit, MemoryError])
+@pytest.mark.parametrize("call", [1, 9, 17, 18, 34])
+def test_an_interrupted_read_yields_nothing_and_leaves_no_descriptor(
+    loadable: World, monkeypatch, raised, call
+) -> None:
+    real = H._read_content
+    calls: list[int] = []
+
+    def reader(fd, size):
+        calls.append(1)
+        if len(calls) == call:
+            raise raised
+        return real(fd, size)
+
+    monkeypatch.setattr(H, "_read_content", reader)
+    before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(raised):
+        load()
+    assert len(os.listdir("/proc/self/fd")) == before
+
+
+# --- the load's policy -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["candidate.json", "marker.json", NAMES[-1]])
+@pytest.mark.parametrize("mode", [0o600, 0o440, 0o444, 0o4400])
+def test_a_file_of_a_wrong_mode_loads_nothing(
+    loadable: World, monkeypatch, name, mode
+) -> None:
+    os.chmod(loadable.directory / name, mode)
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.parametrize("which", ["directory", "root"])
+def test_a_directory_of_a_wrong_mode_loads_nothing(
+    loadable: World, monkeypatch, which
+) -> None:
+    os.chmod(getattr(loadable, which), 0o750)
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.parametrize("field", ["OWNER_UID", "OWNER_GID"])
+def test_a_set_of_another_owner_loads_nothing(loadable: World, monkeypatch, field) -> None:
+    monkeypatch.setattr(H, field, getattr(H, field) + 1)
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="the tree would belong to root")
+def test_the_unrelaxed_selection_loads_nothing_from_a_temporary_tree(
+    world: World, monkeypatch
+) -> None:
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.parametrize("which", sorted(EXPECTED_ACL))
+@pytest.mark.parametrize("name", ACLS)
+def test_an_acl_anywhere_loads_nothing(loadable: World, monkeypatch, which, name) -> None:
+    fake_xattrs(monkeypatch, targets(loadable)[which][0], lambda: [name])
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+def test_a_second_link_loads_nothing(loadable: World, monkeypatch) -> None:
+    os.link(loadable.directory / "marker.json", loadable.above.parent / "second-name")
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.parametrize("where", ["root", "directory", "file"])
+def test_a_mount_on_the_evidence_loads_nothing(loadable: World, monkeypatch, where) -> None:
+    point = {
+        "root": f"{loadable.root}/other", "directory": loadable.directory,
+        "file": loadable.directory / "marker.json",
+    }[where]
+    text = loadable.table.read_text()
+    loadable.table.write_text(text + f"99 25 8:9 / {point} rw - ext4 /dev/x rw\n")
+    never_read(monkeypatch)
+    load_refused("policy", "evidence-set")
+
+
+@pytest.mark.parametrize("name", ["synthetic-unknown-name", ".marker.json.tmp"])
+@pytest.mark.parametrize("kind", ["file", "symlink", "fifo"])
+def test_an_unknown_entry_loads_nothing_and_is_never_opened_or_named(
+    loadable: World, monkeypatch, name, kind
+) -> None:
+    with changed(loadable, name) as path:
+        make(path, kind, loadable.directory / "marker.json")
+    never_read(monkeypatch)
+    seen: list[str] = []
+    for function in ("open", "stat"):
+        real = getattr(os, function)
+
+        def spy(target, *args, real=real, **kwargs):
+            seen.append(str(target))
+            return real(target, *args, **kwargs)
+
+        monkeypatch.setattr(os, function, spy)
+    error = load_refused("extra-entry", "evidence-set")
+    assert name not in seen and name not in f"{error} {error.args}"
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [("symlink", "symlink"), ("dangling", "symlink"), ("directory", "type"),
+     ("fifo", "type"), ("socket", "type")],
+)
+def test_a_non_regular_entry_loads_nothing(
+    loadable: World, monkeypatch, kind, reason
+) -> None:
+    target = loadable.above.parent / "synthetic-target"
+    target.write_bytes(b"synthetic\n")
+    with changed(loadable, "marker.json") as path:
+        path.unlink()
+        make(path, kind, target)
+    never_read(monkeypatch)
+    load_refused(reason, "evidence-set-file")
+
+
+def test_a_missing_file_loads_nothing(loadable: World, monkeypatch) -> None:
+    with changed(loadable, "marker.json") as path:
+        path.unlink()
+    never_read(monkeypatch)
+    load_refused("missing", "evidence-set-file")
+
+
+@pytest.mark.parametrize("which", ["directory", "root", "above"])
+def test_a_linked_directory_is_not_followed_by_the_load(
+    loadable: World, monkeypatch, which
+) -> None:
+    path: Path = getattr(loadable, which)
+    os.chmod(path.parent, 0o700)
+    moved = path.parent / "moved-aside"
+    path.rename(moved)
+    path.symlink_to(moved)
+    never_read(monkeypatch)
+    with pytest.raises(O.ObservationRefused) as caught:
+        load()
+    assert caught.value.reason == "symlink"
+
+
+# --- changes during a load -------------------------------------------------------------
+
+
+def at_read(monkeypatch, call: int, when: str, action) -> list[bool]:
+    """Run ``action`` once, before or after one content reading (1 to 34)."""
+    done: list[bool] = []
+    real = H._read_content
+    calls: list[int] = []
+
+    def wrapped(fd, size):
+        calls.append(1)
+        mine = len(calls) == call
+        if mine and when == "before":
+            action()
+            done.append(True)
+        result = real(fd, size)
+        if mine and when == "after":
+            action()
+            done.append(True)
+        return result
+
+    monkeypatch.setattr(H, "_read_content", wrapped)
+    return done
+
+
+#: Before the first byte, inside and between the readings, and after the last.
+READ_POINTS = [(1, "before"), (9, "after"), (17, "after"), (18, "before"), (34, "after")]
+
+
+@pytest.mark.parametrize(("call", "when"), READ_POINTS)
+@pytest.mark.parametrize("change", sorted({*STRUCTURAL, *FILE_METADATA}))
+def test_a_change_around_the_readings_yields_nothing(
+    loadable: World, monkeypatch, call, when, change
+) -> None:
+    action = {**STRUCTURAL, **FILE_METADATA}[change]
+    done = at_read(monkeypatch, call, when, lambda: action(loadable))
+    with pytest.raises(O.ObservationRefused) as caught:
+        load()
+    assert done and caught.value.reason == "changed"
+
+
+@pytest.mark.parametrize(("call", "when"), READ_POINTS)
+@pytest.mark.parametrize("change", ["longer", "shorter", "empty"])
+def test_a_file_resized_around_the_readings_yields_nothing(
+    loadable: World, monkeypatch, call, when, change
+) -> None:
+    name = NAMES[8]  # the file of the ninth reading
+    data = {"longer": body(name) + b"+", "shorter": body(name)[:-1], "empty": b""}[change]
+    done = at_read(monkeypatch, call, when, lambda: refill(loadable, name, data))
+    load_refused("changed", "evidence-set-file")
+    assert done
+
+
+@pytest.mark.parametrize("which", sorted(EXPECTED_ACL))
+def test_an_acl_appearing_during_the_readings_yields_nothing(
+    loadable: World, monkeypatch, which
+) -> None:
+    target, subject = targets(loadable)[which]
+    done = at_read(
+        monkeypatch, 17, "after",
+        lambda: fake_xattrs(monkeypatch, target, lambda: [ACLS[0]]),
+    )
+    load_refused("changed", subject)
+    assert done
+
+
+@pytest.mark.parametrize(("call", "when"), READ_POINTS)
+@pytest.mark.parametrize("later", TABLE_CHANGES)
+def test_a_mount_table_change_around_the_readings_yields_nothing(
+    loadable: World, monkeypatch, call, when, later
+) -> None:
+    done = at_read(monkeypatch, call, when, lambda: change_table(loadable, later))
+    load_refused("changed", "mount-table")
+    assert done
+
+
+@pytest.mark.parametrize("phase", LATE_PHASES[2:])
+def test_a_mount_added_after_the_readings_yields_nothing(
+    loadable: World, monkeypatch, phase
+) -> None:
+    done = at(monkeypatch, phase, lambda: change_table(loadable, "under-the-root"))
+    load_refused("changed", "mount-table")
+    assert done
+
+
+@pytest.mark.parametrize("swap", ["replaced", "symlink", "fifo", "removed"])
+def test_a_file_swapped_before_its_open_is_never_loaded(
+    loadable: World, monkeypatch, swap
+) -> None:
+    done: list[bool] = []
+    real = H._open
+
+    def opening(dir_fd, name, flags, subject):
+        if name == "marker.json" and not done:
+            done.append(True)
+            if swap == "removed":
+                with_set(loadable, lambda: (loadable.directory / name).unlink())
+            else:
+                replace_file(loadable, name, "file" if swap == "replaced" else swap)
+        return real(dir_fd, name, flags, subject)
+
+    monkeypatch.setattr(H, "_open", opening)
+    never_read(monkeypatch)
+    load_refused("changed", "evidence-set-file")
+    assert done
+
+
+def test_names_swapped_before_the_readings_do_not_redirect_them(
+    loadable: World, monkeypatch
+) -> None:
+    """Bytes come from held descriptors, never from a name. The swap itself shows
+    at the rechecks, so nothing is returned."""
+    seen: list[bytes] = []
+    real = H._read_content
+
+    def wrapped(fd, size):
+        if not seen:
+            swap_names(loadable, "candidate.json", "marker.json")
+        result = real(fd, size)
+        seen.append(result)
+        return result
+
+    monkeypatch.setattr(H, "_read_content", wrapped)
+    with pytest.raises(O.ObservationRefused) as caught:
+        load()
+    assert caught.value.reason == "changed"
+    assert seen[:17] == [body(name) for name in NAMES]
+
+
+# --- the load's descriptors ------------------------------------------------------------
+
+
+def test_a_failure_at_any_open_of_a_load_leaves_no_descriptor(
+    loadable: World, monkeypatch
+) -> None:
+    total = len(P._chain(str(loadable.directory))) + len(NAMES) + 2
+    real = os.open
+    for failing in range(total):
+        calls: list[int] = []
+
+        def spy(*args, failing=failing, calls=calls, **kwargs):
+            calls.append(1)
+            if len(calls) == failing + 1:
+                raise OSError(24, "synthetic")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(os, "open", spy)
+        before = len(os.listdir("/proc/self/fd"))
+        with pytest.raises(O.ObservationRefused):
+            load()
+        assert len(os.listdir("/proc/self/fd")) == before, failing
+    monkeypatch.setattr(os, "open", real)
+
+
+def held_closes(world: World) -> int:
+    """The descriptors a load holds to its end: the chain, the set and its files."""
+    return len(P._chain(str(world.directory))) + len(NAMES)
+
+
+@pytest.mark.parametrize("raised", [OSError, KeyboardInterrupt])
+@pytest.mark.parametrize("position", ["first", "middle", "last"])
+def test_a_failing_close_yields_nothing_and_the_rest_are_closed(
+    loadable: World, monkeypatch, raised, position
+) -> None:
+    """The close really happens, then reports failure; each is tried exactly once."""
+    count = held_closes(loadable)
+    target = {"first": 1, "middle": count // 2, "last": count}[position]
+    real_close, real_release = os.close, H._release
+    closed: list[int] = []
+
+    def failing(fd):
+        real_close(fd)
+        closed.append(fd)
+        if len(closed) == target:
+            raise raised(5, "synthetic")
+
+    def release(fds):
+        with monkeypatch.context() as inner:
+            inner.setattr(os, "close", failing)
+            return real_release(fds)
+
+    monkeypatch.setattr(H, "_release", release)
+    before = len(os.listdir("/proc/self/fd"))
+    if raised is OSError:
+        load_refused("inaccessible", "evidence-set")
+    else:
+        with pytest.raises(KeyboardInterrupt):
+            load()
+    assert len(closed) == count == len(set(closed))
+    assert len(os.listdir("/proc/self/fd")) == before
+
+
+def test_a_failing_close_does_not_replace_an_earlier_refusal(
+    loadable: World, monkeypatch
+) -> None:
+    done = at_read(
+        monkeypatch, 17, "after", lambda: change_table(loadable, "under-the-root")
+    )
+    real_close, real_release = os.close, H._release
+
+    def failing(fd):
+        real_close(fd)
+        raise OSError(5, "synthetic")
+
+    def release(fds):
+        with monkeypatch.context() as inner:
+            inner.setattr(os, "close", failing)
+            return real_release(fds)
+
+    monkeypatch.setattr(H, "_release", release)
+    load_refused("changed", "mount-table")
+    assert done
+
+
 # --- containment -----------------------------------------------------------------------
 
 
-def test_the_module_reads_no_content_writes_nothing_and_executes_nothing() -> None:
+def test_the_module_reads_held_files_only_writes_nothing_and_executes_nothing() -> None:
     tree = ast.parse(MODULE.read_text(encoding="utf-8"))
     imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert imports == {
-        "__future__", "os", "stat", "dataclasses", "rp11_evidence_root",
+        "__future__", "os", "stat", "collections.abc", "dataclasses", "rp11_evidence_root",
         "rp11_issuance_observer", "rp11_issuance_policy", "rp11_marker_storage_policy",
     }
     imported = {
         a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names
     }
-    # No content reader, parser, semantic judge, identity or writer.
+    # No other file reader, parser, semantic judge, identity or writer.
     assert not imported & {
         "_read_file", "_read_bounded", "_read_record", "_collect_files", "_list_bundle",
-        "observe_issuance", "EvidenceFile", "pre_publication_problems",
+        "observe_issuance", "pre_publication_problems",
         "retained_activation_problems", "disposal_problems", "set_identity",
         "mutation_authority_problems", "publication_policy_values",
     }
-    # ``os`` is used for the listing alone; every open and read goes through the
-    # observer helpers named above, and only the table helper reads.
+    # ``os`` lists, reads a held descriptor and closes. Every open goes through the
+    # observer helpers.
     assert {
         n.attr for n in ast.walk(tree)
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
         and n.value.id == "os"
-    } == {"scandir"}
+    } == {"scandir", "pread", "close"}
+    # ``pread`` is in the one bounded content reader, and nowhere else.
+    readers = [
+        f.name for f in tree.body if isinstance(f, ast.FunctionDef)
+        and any(isinstance(n, ast.Attribute) and n.attr == "pread" for n in ast.walk(f))
+    ]
+    assert readers == ["_read_content"]
+    # The observation never reaches it.
+    (observer,) = [
+        f for f in tree.body
+        if isinstance(f, ast.FunctionDef) and f.name == "observe_evidence_set"
+    ]
+    assert not {"_read_content", "load_evidence_set"} & {
+        n.id for n in ast.walk(observer) if isinstance(n, ast.Name)
+    }
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     attributes = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not (names | attributes) & {
@@ -1733,7 +2447,7 @@ def test_the_module_reads_no_content_writes_nothing_and_executes_nothing() -> No
         n.name for n in tree.body
         if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
     ]
-    assert public == ["observe_evidence_set", "evidence_set_problems"]
+    assert public == ["observe_evidence_set", "load_evidence_set", "evidence_set_problems"]
     constants = [
         n.value for n in ast.walk(tree)
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("/")
@@ -1766,18 +2480,31 @@ def test_nothing_imports_the_module() -> None:
                     assert id(node) in documented or "rp11_evidence_set" not in node.value, path
 
 
-def test_the_pinned_trust_model_describes_this_module_and_version_4_is_refused() -> None:
+def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refused() -> None:
     """Codex R1-1: version 4 said no observer or judge covers a set object, which
-    this module made untrue. Version 5 says what is observed and judged here."""
-    pin = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
-    superseded = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3"
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/5"
-    assert R.TRUST_MODEL_SHA256 == pin != superseded
+    this module made untrue. Version 5 said no loader exists, which the content load
+    made untrue. Version 6 says what is observed, judged and loaded here."""
+    pin = "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
+    superseded = (
+        "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3",
+        "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1",
+    )
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/6"
+    assert R.TRUST_MODEL_SHA256 == pin
+    assert pin not in superseded
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == pin
     text = " ".join(raw.decode("utf-8").split())
     assert "it observes no set directory and no set file" not in text
     assert "nothing observes or judges any of these on a set object" not in text
+    assert "No writer or loader exists" not in text
+    assert (
+        "A separate content load, inert and unwired in the same module as the evidence "
+        "set observer, returns the bytes of the files of one selected set whose metadata "
+        "passes that judgement; **it verifies nothing they say, removes no blocker, has "
+        "no caller and has read no real host.**"
+    ) in text
+    assert "No writer exists, the only loader is the unwired content load of §2" in text
     # What the record now says, each held to the module's own selection.
     assert (
         "The evidence set observer reads, for **one** set that a caller selects by "

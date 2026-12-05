@@ -27,6 +27,19 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
+**Evidence set content loader (2026-12-05; implemented; Codex review complete,
+accepted for this inert slice only).** A separate `load_evidence_set` in the inert, unwired
+`tools/rp11_evidence_set.py` loads the bytes of the one selected set after its
+metadata passes the fixed policy. It verifies nothing and removes no blocker. Trust
+model `/6` is pinned and `/5` refused. Codex found nothing unresolved; its local
+runs passed 1,377 focused, 5,801 related and 691 scope checks (overlapping; 0
+failed, 0 skipped), superseding the earlier "pending review, not tested" state. This
+entry supersedes, for loading only, the "no loader" statements of the entries below,
+which stay as history. No writer, semantic validation step, disposal, recovery,
+revocation, authentication or wiring; no canonical suite, `oracle-test`, host or
+other operational act; all gates and `HOST_UNATTESTED` remain.
+[Handback §7](../review/rp11-evidence-set-loader-handback.md#7-codex-independent-review-and-disposition-2026-12-05).
+
 **Observer late mount-table ordering hardening (2026-12-05; Codex R1 remediated; final
 re-review complete, accepted for this inert slice).** The second mount-table reading and byte-identity
 check are now the last observation in the inert, unwired `observe_evidence_root`,

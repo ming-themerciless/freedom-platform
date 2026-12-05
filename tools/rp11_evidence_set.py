@@ -1,9 +1,10 @@
-"""RP-11 Pass A: observe one selected activation evidence set's metadata and judge it.
+"""RP-11 Pass A: observe one selected activation evidence set, judge its metadata
+and, as a separate operation, load its bytes.
 
 **Review precursor. Not wired, not covered, not authority.** Nothing imports this
-module. It has no command line, caller or startup hook, and no writer, loader,
-validator, disposal, recovery or revocation path uses it. It writes, creates,
-renames, removes, changes, locks and executes nothing. **No evidence root, set or
+module. It has no command line, caller or startup hook, and no writer, validator,
+disposal, recovery or revocation path uses it. It writes, creates, renames,
+removes, changes, locks and executes nothing. **No evidence root, set or
 approval exists**, no host was observed to write it, and it removes no refusal.
 
 What is selected, and by whom
@@ -13,16 +14,23 @@ What is selected, and by whom
     size caps are its ``SET_FILES``, and the mount table is ``MOUNT_TABLE``. No
     argument selects a root, path, name, owner, mode, limit or relaxation.
 
-What is read, and what is never read
+Two public operations
+    ``observe_evidence_set`` reads **metadata only**. ``load_evidence_set`` is a
+    separate, explicit request for the bytes of the same set. Neither calls the
+    other, no argument turns one into the other, and both take the two
+    identifiers and nothing else.
+
+What the observation reads, and what it never reads
     Metadata only. Of ``/``, each ancestor, the root and the set directory: type,
     mode, owner, group, device, inode and POSIX ACL presence from attribute
     **names**. Of the set directory: its complete direct listing, names only. Of
     each of the listed files: the same metadata, link count and size. And the
-    mount table, complete. **No evidence content is read**: no set file is read
-    or hashed, no manifest or record is parsed and no attribute value is read.
-    The evidence root is not listed, so **no other set is looked up or opened**.
-    Each set file is opened read-only, without following a link, only to bind its
-    identity and to see ACL presence; nothing is read from that descriptor.
+    mount table, complete. **The observation reads no evidence content**: no set
+    file is read or hashed, no manifest or record is parsed and no attribute value
+    is read. The evidence root is not listed, so **no other set is looked up or
+    opened**. Each set file is opened read-only, without following a link, to bind
+    its identity and to see ACL presence; the observation reads nothing from that
+    descriptor.
 
 How it is read, and how a change is looked for
     The mechanics are the issuance observer's. The mount table is read to its end
@@ -49,6 +57,45 @@ How it is read, and how a change is looked for
     presence, link count and size are reported for the judgement. On a host that
     meets the selection only root can open the root; any other caller is refused.
     No effective uid is read or checked here.
+
+The content load
+    ``load_evidence_set`` is **one observation of its own**, made as above over
+    descriptors it holds itself; no earlier observation or judgement is taken from
+    the caller or reused. After every file is held and the listing has been read
+    again, and before any byte of any file is read:
+
+    * every file's size, as its held descriptor showed it, is above zero and
+      within its ``SET_FILES`` cap, or the load is refused (``size``);
+    * the facts just observed are judged by ``evidence_set_problems``, and
+      anything but a result equal to ``BLOCKERS`` is refused (``policy``). No byte
+      is read from a set whose chain, mounts, directory or files fall short of the
+      fixed filesystem policy. The refusal carries no problem code; a caller that
+      wants them observes and judges separately.
+
+    Then each held descriptor, never a name, is read at explicit offsets: never
+    asking for more than one byte beyond the observed size, and refused unless
+    exactly that many bytes come before the end (``changed``). All files are read,
+    then all are read again and each second reading must be identical to the
+    first. Only then follow the same file, listing and directory rechecks and,
+    **last**, the second mount-table reading. So the bytes come from the
+    descriptors whose identity and size passed the judgement and were seen
+    unchanged afterwards.
+
+    The result is one ``rp11_marker_storage_policy.EvidenceFile`` for each name of
+    ``SET_FILES``, in sorted-name order: the form of the file bundle the pure
+    semantic judgements there take. **No semantic validator is called here**:
+    nothing is parsed, hashed or compared with a manifest, record or approval.
+    There is no partial result: a refusal, any other exception or interruption,
+    and a failure to close any descriptor this operation holds each yield none.
+    Every held descriptor is closed once, and an interruption raised by a close is
+    raised again only after the others have been closed.
+
+    **Loaded bytes are not verified bytes.** The load shows nothing about who wrote
+    them, that they were never changed or replaced, that they are retained, that
+    any host is attested, or that anything may be published or done. It removes no
+    blocker. The returned values hold the content, which can name remote hosts,
+    shares or users, and their ``repr`` shows it; keeping it where TM-8 allows, and
+    out of logs and reports, is the caller's obligation.
 
 Judgement
     ``evidence_set_problems`` is pure and judges stated facts against the one set
@@ -84,8 +131,9 @@ It never returns empty, and the root-only path is not relaxed
       of how or when the set was written, or that it was never changed or
       replaced. Nothing shows immutability.
     * ``evidence-set-authorship-unauthenticated``: nothing shows who wrote it.
-    * ``evidence-set-content-unverified``: no byte is read, so no digest, manifest,
-      record or approval is checked against anything.
+    * ``evidence-set-content-unverified``: this judgement reads no byte, and the
+      load verifies none: no digest, manifest, record or approval is checked
+      against anything.
     * ``evidence-set-retention-unproven``: nothing shows the set will be, or has
       been, kept as selected.
     * ``evidence-set-confirmation-uncovered``: TM-8 says no confirmation covers a
@@ -101,10 +149,12 @@ It never returns empty, and the root-only path is not relaxed
     recover or dispose of evidence, or a statement about any host.
 
 Pinned record
-    The digest-pinned trust model is version 5. Version 4 was written before this
+    The digest-pinned trust model is version 6. Version 4 was written before this
     module and said that no observer or judge covers a set object, which this
-    module made untrue; version 5 states what is observed and judged here, and
-    version 4 is refused where the pin is read. This module reads no pin.
+    module made untrue; version 5 stated what is observed and judged here. Version
+    5 said that no loader exists and no file content is read, which the content
+    load made untrue; version 6 states it. Versions 4 and 5 are refused where the
+    pin is read. This module reads no pin.
 
 Limits
     Not an atomic snapshot: a change made and fully undone between two
@@ -118,17 +168,31 @@ Limits
     assumption about the running system. Capabilities, security modules, file
     attributes and non-POSIX ACLs are not looked at. Directory link counts are
     not judged.
+
+    The load takes **no lock**, so it excludes no writer; a later caller that must
+    read under the keeper lock has to hold it. It reads no effective uid. Two
+    identical readings are not an atomic snapshot: a same-length rewrite that
+    leaves every compared field identical and is made between a file being held and
+    its first reading, or is undone between examinations, is not seen. Nothing is
+    held after the return, so the files may differ at once. Reading may update an
+    access time, which is not compared. Up to the sum of the caps is held in
+    memory, and one file more during the second reading. A failure to close a
+    mount table descriptor is not reported by the shared reader. An asynchronous
+    interruption between a successful open and its being recorded, or inside a
+    close before the descriptor is released, can leave that descriptor open.
 """
 
 from __future__ import annotations
 
 import os
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .rp11_evidence_root import BLOCKERS as _ROOT_BLOCKERS
 from .rp11_evidence_root import evidence_root_problems
 from .rp11_issuance_observer import (
+    _CHUNK,
     _FILE_FLAGS,
     _close,
     _entry,
@@ -154,6 +218,7 @@ from .rp11_marker_storage_policy import (
     OWNER_GID,
     OWNER_UID,
     SET_FILES,
+    EvidenceFile,
     PolicyRefused,
     set_name,
 )
@@ -250,7 +315,7 @@ def _relist_set(set_fd: int) -> None:
 
 
 def _hold_entry(set_fd: int, name: str, fds: list[int]) -> _HeldEntry:
-    """Open one listed regular file for its metadata. Nothing is read from it."""
+    """Open one listed regular file and take its metadata. Nothing is read here."""
     entry = _entry(set_fd, name, _FILE_SUBJECT)
     _require(entry is not None, "changed", _FILE_SUBJECT)  # it was just listed
     # Both refused before any open: a FIFO, socket or device is never opened.
@@ -282,10 +347,21 @@ def _recheck_entry(set_fd: int, item: _HeldEntry) -> None:
     )
 
 
-def observe_evidence_set(*, activation_id: str, attempt_id: str) -> EvidenceSetFacts:
-    """The metadata of the one set these identifiers name, of the chain to it and
-    the complete mount table, or ``ObservationRefused``. Facts only; no partial
-    result, nothing cached or retried."""
+#: What is done with the held files, after they are listed again and before any
+#: recheck. It returns nothing; whatever it raises ends the observation.
+_WhileHeld = Callable[[EvidenceSetFacts, tuple[_HeldEntry, ...]], None]
+
+
+def _nothing_more(_facts: EvidenceSetFacts, _entries: tuple[_HeldEntry, ...]) -> None:
+    """The metadata observation does nothing with the held files."""
+
+
+def _examine(
+    activation_id: str, attempt_id: str, fds: list[int], while_held: _WhileHeld
+) -> EvidenceSetFacts:
+    """The one sequence of both public operations. Every descriptor it keeps open
+    is appended to ``fds``, which the caller closes whatever happens. The facts
+    are returned only after the last recheck."""
     try:
         name = set_name(activation_id, attempt_id)
     except PolicyRefused:
@@ -294,36 +370,19 @@ def observe_evidence_set(*, activation_id: str, attempt_id: str) -> EvidenceSetF
     # Compared by all metadata, so an entry added or removed during the call shows.
     exact = frozenset((EVIDENCE_ROOT, directory))
     held: dict[str, _Held] = {}
-    fds: list[int] = []
-    try:
-        table = _read_mount_table(MOUNT_TABLE)
-        mounts = _mounts(table)
-        _require(len(mounts) <= MAX_TABLE_MOUNTS, "unbounded", "mount-table")
-        _walk(held, fds, EVIDENCE_ROOT, _ROOT_SUBJECT, exact)
-        _walk(held, fds, directory, _SET_SUBJECT, exact)
-        set_fd = held[directory].fd
 
-        _list_set(set_fd)
-        entries = tuple(_hold_entry(set_fd, one, fds) for one in _NAMES)
-        _relist_set(set_fd)
+    table = _read_mount_table(MOUNT_TABLE)
+    mounts = _mounts(table)
+    _require(len(mounts) <= MAX_TABLE_MOUNTS, "unbounded", "mount-table")
+    _walk(held, fds, EVIDENCE_ROOT, _ROOT_SUBJECT, exact)
+    _walk(held, fds, directory, _SET_SUBJECT, exact)
+    set_fd = held[directory].fd
 
-        for item in entries:
-            _recheck_entry(set_fd, item)
-        _relist_set(set_fd)
-        _recheck_directories(held)
+    _list_set(set_fd)
+    entries = tuple(_hold_entry(set_fd, one, fds) for one in _NAMES)
+    _relist_set(set_fd)
 
-        # Keep this last: the mount facts returned are those of the first reading,
-        # so the second must follow every other examination. A mount added at any
-        # earlier moment is then in this table.
-        try:
-            table_again = _read_mount_table(MOUNT_TABLE)
-        except ObservationRefused as exc:
-            raise ObservationRefused("changed", exc.subject) from None
-        _require(table_again == table, "changed", "mount-table")
-    finally:
-        while fds:
-            _close(fds.pop())
-    return EvidenceSetFacts(
+    facts = EvidenceSetFacts(
         root=HostFacts(
             directories=tuple(
                 item.facts for path, item in held.items() if path != directory
@@ -333,6 +392,108 @@ def observe_evidence_set(*, activation_id: str, attempt_id: str) -> EvidenceSetF
         ),
         directory=held[directory].facts,
         entries=tuple(item.facts for item in entries),
+    )
+    while_held(facts, entries)
+
+    for item in entries:
+        _recheck_entry(set_fd, item)
+    _relist_set(set_fd)
+    _recheck_directories(held)
+
+    # Keep this last: the mount facts returned are those of the first reading,
+    # so the second must follow every other examination. A mount added at any
+    # earlier moment is then in this table.
+    try:
+        table_again = _read_mount_table(MOUNT_TABLE)
+    except ObservationRefused as exc:
+        raise ObservationRefused("changed", exc.subject) from None
+    _require(table_again == table, "changed", "mount-table")
+    return facts
+
+
+def observe_evidence_set(*, activation_id: str, attempt_id: str) -> EvidenceSetFacts:
+    """The metadata of the one set these identifiers name, of the chain to it and
+    the complete mount table, or ``ObservationRefused``. Facts only; no content is
+    read; no partial result, nothing cached or retried."""
+    fds: list[int] = []
+    try:
+        return _examine(activation_id, attempt_id, fds, _nothing_more)
+    finally:
+        while fds:
+            _close(fds.pop())
+
+
+# --- content -----------------------------------------------------------------------------
+
+
+def _read_content(fd: int, size: int) -> bytes:
+    """Exactly ``size`` bytes from the start of the held file, followed by its end.
+    Never asks for more than one byte beyond ``size``. The offset is explicit."""
+    chunks: list[bytes] = []
+    offset = 0
+    while offset <= size:
+        try:
+            chunk = os.pread(fd, min(size + 1 - offset, _CHUNK), offset)
+        except OSError:
+            raise ObservationRefused("inaccessible", _FILE_SUBJECT) from None
+        if not chunk:
+            break
+        chunks.append(chunk)
+        offset += len(chunk)
+    _require(offset == size, "changed", _FILE_SUBJECT)  # shorter or longer
+    return b"".join(chunks)
+
+
+def _release(fds: list[int]) -> bool:
+    """Close every descriptor once, never retried. ``False`` if any close failed.
+    Anything else raised by a close is raised again after the rest are closed."""
+    complete = True
+    interrupted: BaseException | None = None
+    while fds:
+        try:
+            os.close(fds.pop())
+        except OSError:
+            complete = False
+        except BaseException as exc:
+            interrupted = interrupted or exc
+    if interrupted is not None:
+        raise interrupted
+    return complete
+
+
+def load_evidence_set(*, activation_id: str, attempt_id: str) -> tuple[EvidenceFile, ...]:
+    """The bytes of every file of the one set these identifiers name, in
+    sorted-name order, or an exception and nothing. Its own observation: sizes and
+    the filesystem policy are required before any byte is read, and the bytes are
+    returned only if every recheck after reading passes and every held descriptor
+    closes. **Nothing is said about what the bytes state**, who wrote them or
+    whether anything may be done with them."""
+    content: list[bytes] = []
+
+    def take(facts: EvidenceSetFacts, entries: tuple[_HeldEntry, ...]) -> None:
+        # Every size first: nothing is read from a set with one unusable size.
+        for item in entries:
+            _require(
+                0 < item.facts.size <= SET_FILES[item.facts.name], "size", _FILE_SUBJECT
+            )
+        problems = evidence_set_problems(
+            facts, activation_id=activation_id, attempt_id=attempt_id
+        )
+        _require(problems == BLOCKERS, "policy", _SET_SUBJECT)
+        content.extend(_read_content(item.fd, item.facts.size) for item in entries)
+        for item, first in zip(entries, content, strict=True):
+            _require(
+                _read_content(item.fd, item.facts.size) == first, "changed", _FILE_SUBJECT
+            )
+
+    fds: list[int] = []
+    try:
+        _examine(activation_id, attempt_id, fds, take)
+    finally:
+        released = _release(fds)
+    _require(released, "inaccessible", _SET_SUBJECT)
+    return tuple(
+        EvidenceFile(name=name, raw=raw) for name, raw in zip(_NAMES, content, strict=True)
     )
 
 
@@ -475,5 +636,6 @@ __all__ = [
     "EvidenceSetFacts",
     "SetEntryFacts",
     "evidence_set_problems",
+    "load_evidence_set",
     "observe_evidence_set",
 ]

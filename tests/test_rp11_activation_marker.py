@@ -443,6 +443,14 @@ VERSION_4 = (
 )
 
 
+#: Version 5 of the trust-model record, as it was pinned until 2026-12-05. It said no
+#: loader exists, which the evidence set content load made untrue; version 6 states it.
+VERSION_5 = (
+    "rp11-mount-residual-trust-model/5",
+    "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1",
+)
+
+
 def under_version_3(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
     """``(residual evidence, pre-issue record, marker)`` with the oldest ``layers``
     of the chain naming version 3 and every digest that binds them restated, so
@@ -482,6 +490,13 @@ def under_version(version, *, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MAR
     return residual, pre_issue, old(canonical(stated))
 
 
+def under_version_5(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
+    """As ``under_version_3``, for the superseded version 5."""
+    return under_version(
+        VERSION_5, residual=residual, pre_issue=pre_issue, marker=marker, layers=layers
+    )
+
+
 def pin_version(monkeypatch, version) -> None:
     for module in (R, H):
         monkeypatch.setattr(module, "TRUST_MODEL_VERSION", version[0])
@@ -496,6 +511,11 @@ def pin_version_3(monkeypatch) -> None:
 def pin_version_4(monkeypatch) -> None:
     """The control: the pin as it was until 2026-12-04."""
     pin_version(monkeypatch, VERSION_4)
+
+
+def pin_version_5(monkeypatch) -> None:
+    """The control: the pin as it was until 2026-12-05."""
+    pin_version(monkeypatch, VERSION_5)
 
 
 @pytest.mark.parametrize(
@@ -535,6 +555,25 @@ def test_the_version_4_chain_is_otherwise_consistent(monkeypatch) -> None:
     the only difference."""
     residual_, pre_issue, marker = under_version_4()
     pin_version_4(monkeypatch)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
+
+
+@pytest.mark.parametrize(
+    ("layers", "expected"),
+    [
+        (3, ("activation-marker-pre-issue", "mount-residual-trust-model")),
+        (2, ("activation-marker-pre-issue", "host-attestation-model")),
+        (1, ("activation-marker-model",)),
+    ],
+)
+def test_a_record_naming_version_5_is_refused_at_every_layer(layers, expected) -> None:
+    residual_, pre_issue, marker = under_version_5(layers=layers)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == expected
+
+
+def test_the_version_5_chain_is_otherwise_consistent(monkeypatch) -> None:
+    residual_, pre_issue, marker = under_version_5()
+    pin_version_5(monkeypatch)
     assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
 
 
@@ -740,7 +779,7 @@ def test_several_defects_are_all_reported() -> None:
 
 
 def test_the_pinned_record_ends_tm_7_before_the_marker() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/5"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/6"
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == R.TRUST_MODEL_SHA256
     text = " ".join(raw.decode("utf-8").split())

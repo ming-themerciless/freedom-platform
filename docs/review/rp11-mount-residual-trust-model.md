@@ -1,12 +1,14 @@
 # RP-11 mount residual trust model
 
-**Record version:** `rp11-mount-residual-trust-model/5` · **Drafter:** Claude,
-2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04 · **Direction:** owner,
-2026-11-30
+**Record version:** `rp11-mount-residual-trust-model/6` · **Drafter:** Claude,
+2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; version 6, 2026-12-05 ·
+**Direction:** owner, 2026-11-30
 ([mount residual handback §5](rp11-mount-residual-handback.md#5-decision-needed),
 option 1) and 2026-12-03 ([version 4 handback](rp11-trust-model-v4-handback.md));
 version 5 corrects statements of implementation state only, on Codex review R1 of
-2026-12-04 ([evidence set observer handback](rp11-evidence-set-observer-handback.md))
+2026-12-04 ([evidence set observer handback](rp11-evidence-set-observer-handback.md));
+version 6 changes statements of implementation state only, for the evidence set
+content load ([content loader handback](rp11-evidence-set-loader-handback.md))
 
 Version 2 corrects TM-1, TM-2, TM-5 and one row of §4 after Codex review R1 of
 version 1. Version 3 follows the owner's decision of 2026-11-30 that a release may
@@ -34,6 +36,16 @@ refusal and every blocker. The change claims no host observation, no evidence
 content, no history, authorship, retention or confirmation of any set, no other
 set, no residual evidence and no gate. The pin changes and the pinned version 4 is
 refused.
+
+Version 6 follows the inert content load added to the same module after version 5
+was pinned, which that version therefore said did not exist. It changes only one
+added sentence of §2 and the first clause of the closing statement of TM-8 on what
+exists. TM-1 to TM-7, the table and blind spots of §4, §5 and §6 are
+byte-identical to version 5, and so are every assumption and requirement of TM-8,
+every protection and storage rule, every refusal and every blocker. The change
+claims no host observation, no verification of any evidence content, no history,
+authorship, retention or confirmation of any set, no other set, no residual
+evidence and no gate. The pin changes and the pinned version 5 is refused.
 
 `tools/rp11_residual_acceptance.py` pins the SHA-256 of this file. Any edit is a
 different record: the pin, and normally the version, must change, and acceptance
@@ -76,8 +88,11 @@ files the link count and size), the names listed in the set directory and the
 mount table. **It reads no file content, looks up no other set and has observed no
 real host.** A pure judgement of its facts always ends with blockers: nothing
 shows when or how a set was written, who wrote it, that it is unchanged or
-retained, or that any confirmation covers it. Protecting an object in this record
-shows nothing about it.
+retained, or that any confirmation covers it. A separate content load, inert and
+unwired in the same module as the evidence set observer, returns the bytes of the
+files of one selected set whose metadata passes that judgement; **it verifies
+nothing they say, removes no blocker, has no caller and has read no real host.**
+Protecting an object in this record shows nothing about it.
 
 ## 3. Assumptions
 
@@ -214,8 +229,9 @@ real host**. No hard-link count is stated for a directory.
   revocation, a manual-recovery or incident hold forbids disposal, and no deletion
   or disposal procedure exists.
 
-**No writer or loader exists, none of these objects is provisioned, none has been
-observed on a real host, and nothing saves these bytes today.** This assumption is confirmed only as of the
+**No writer exists, the only loader is the unwired content load of §2, none of
+these objects is provisioned, none has been observed on a real host, and nothing
+saves these bytes today.** This assumption is confirmed only as of the
 confirmation observation, for bytes already kept then. In the selected order the
 snapshot and acceptance are kept under the evidence root by then and the named
 set is written afterwards, so **no confirmation covers a named set directory or

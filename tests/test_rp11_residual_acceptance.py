@@ -39,6 +39,8 @@ MOUNTS = host().mounts
 ACCEPTED = COLLECTED + timedelta(seconds=1)
 #: The digest of version 4 as it was pinned until 2026-12-04 (Codex R1, evidence set).
 VERSION_4_SHA256 = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3"
+#: The digest of version 5 as it was pinned until 2026-12-05 (evidence set content load).
+VERSION_5_SHA256 = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
 
 
 def sha(raw: bytes) -> str:
@@ -147,7 +149,12 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
         ("4", VERSION_4_SHA256),
         # Neither the label nor the digest alone is enough.
         ("5", VERSION_4_SHA256),
-        ("4", "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"),
+        ("4", VERSION_5_SHA256),
+        # Version 5 as pinned until 2026-12-05: it said no loader exists, which the
+        # evidence set content load made untrue.
+        ("5", VERSION_5_SHA256),
+        ("6", VERSION_5_SHA256),
+        ("5", "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"),
     ],
 )
 def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
@@ -160,21 +167,79 @@ def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> 
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
 
 
-def test_the_pin_is_version_5() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/5"
+def test_the_pin_is_version_6() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/6"
     assert R.TRUST_MODEL_SHA256 == (
-        "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
+        "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
     )
     for superseded in (
         "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
         "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
         VERSION_4_SHA256,
+        VERSION_5_SHA256,
     ):
         assert R.TRUST_MODEL_SHA256 != superseded
 
 
+#: Every difference between version 6 and version 5: ``(version 6, version 5)``.
+VERSION_6_EDITS = (
+    (
+        "**Record version:** `rp11-mount-residual-trust-model/6` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; version 6, 2026-12-05 ·\n"
+        "**Direction:** owner, 2026-11-30\n",
+        "**Record version:** `rp11-mount-residual-trust-model/5` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04 · **Direction:** owner,\n"
+        "2026-11-30\n",
+    ),
+    (
+        "([evidence set observer handback](rp11-evidence-set-observer-handback.md));\n"
+        "version 6 changes statements of implementation state only, for the evidence set\n"
+        "content load ([content loader handback](rp11-evidence-set-loader-handback.md))\n",
+        "([evidence set observer handback](rp11-evidence-set-observer-handback.md))\n",
+    ),
+    (
+        "\nVersion 6 follows the inert content load added to the same module after version 5\n"
+        "was pinned, which that version therefore said did not exist. It changes only one\n"
+        "added sentence of §2 and the first clause of the closing statement of TM-8 on what\n"
+        "exists. TM-1 to TM-7, the table and blind spots of §4, §5 and §6 are\n"
+        "byte-identical to version 5, and so are every assumption and requirement of TM-8,\n"
+        "every protection and storage rule, every refusal and every blocker. The change\n"
+        "claims no host observation, no verification of any evidence content, no history,\n"
+        "authorship, retention or confirmation of any set, no other set, no residual\n"
+        "evidence and no gate. The pin changes and the pinned version 5 is refused.\n",
+        "",
+    ),
+    (
+        "retained, or that any confirmation covers it. A separate content load, inert and\n"
+        "unwired in the same module as the evidence set observer, returns the bytes of the\n"
+        "files of one selected set whose metadata passes that judgement; **it verifies\n"
+        "nothing they say, removes no blocker, has no caller and has read no real host.**\n"
+        "Protecting an object in this record shows nothing about it.\n",
+        "retained, or that any confirmation covers it. Protecting an object in this record\n"
+        "shows nothing about it.\n",
+    ),
+    (
+        "**No writer exists, the only loader is the unwired content load of §2, none of\n"
+        "these objects is provisioned, none has been observed on a real host, and nothing\n"
+        "saves these bytes today.** This assumption is confirmed only as of the\n",
+        "**No writer or loader exists, none of these objects is provisioned, none has been\n"
+        "observed on a real host, and nothing saves these bytes today.** This assumption "
+        "is confirmed only as of the\n",
+    ),
+)
+
+
+def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
+    """Undoing exactly these edits gives the bytes version 5 was pinned as."""
+    text = RECORD.read_text(encoding="utf-8")
+    for new, old in VERSION_6_EDITS:
+        assert text.count(new) == 1, new
+        text = text.replace(new, old)
+    assert sha(text.encode()) == VERSION_5_SHA256
+
+
 #: SHA-256 of each text as it stood in version 3, whose file was
-#: ``dc914c1b…8f823d``, and as it still stands in versions 4 and 5. A change to any
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 6. A change to any
 #: is a decision, not a side effect.
 AS_IN_VERSION_3 = {
     "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
@@ -231,6 +296,10 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "**It reads no file content, looks up no other set and has observed no real host.**",
         "nothing shows when or how a set was written, who wrote it, that it is unchanged "
         "or retained, or that any confirmation covers it",
+        # Version 6: loading is stated as it is, and no more.
+        "A separate content load, inert and unwired in the same module",
+        "**it verifies nothing they say, removes no blocker, has no caller and has read "
+        "no real host.**",
     ):
         assert phrase in stated, phrase
     assert set(M.SUBJECTS) == {

@@ -1,5 +1,30 @@
 # Project status
 
+## RP-11 evidence set content loader — 2026-12-05
+
+**Implemented; Codex independent read-only review complete, no unresolved finding;
+accepted for this inert, unwired slice only.** The inert, unwired
+`tools/rp11_evidence_set.py` gained a separate `load_evidence_set`: one
+descriptor-held observation that reads the 17 files of the selected set only after
+its metadata passes the fixed policy, and returns them or nothing. It verifies no
+content; `evidence-set-content-unverified`, every other blocker and
+`HOST_UNATTESTED` remain. Trust model `/6` changes implementation-state wording
+only and is re-pinned; `/5` is refused.
+
+Codex, final implementation tree, local, unprivileged, `TEST_DATABASE_URL` unset,
+invented bytes and temporary directories only: focused module **1,377 passed**,
+related 13-module RP-11 selection **5,801 passed**, scope selection **691 passed**
+(overlapping; 0 failed, 0 skipped); hook guards all 40 (26 refused, 14 allowed);
+`git diff --check` clean; trust-model digest matched the pin. The earlier "pending
+review; not tested" state, from an implementation session that could run no
+`pytest`, is superseded.
+
+No canonical suite, `oracle-test`, real `/proc` observer run, root-owned real set,
+host contact, source acquisition, provisioning, real approval or evidence record or
+identity, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`,
+rehearsal, staging or production occurred. Uncommitted; all gates remain.
+[Handback §7](../review/rp11-evidence-set-loader-handback.md#7-codex-independent-review-and-disposition-2026-12-05).
+
 ## RP-11 observer late mount-table ordering — 2026-12-05
 
 **Hardening (2026-12-05; Codex R1 remediated; final re-review complete, accepted for this inert slice).** The second mount-table

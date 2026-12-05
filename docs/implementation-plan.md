@@ -2590,6 +2590,16 @@ not authority.*
 (`oracle-test`) are authorized. Production and staging mutation, real secrets and
 real player data remain outside that authority.
 
+**Latest RP-11 slice (2026-12-05): inert evidence set content loader.** Implemented
+and unwired; **Codex independent read-only review complete, no unresolved finding,
+accepted for this slice only.** Codex's local runs passed 1,377 focused, 5,801
+related and 691 scope checks (overlapping; 0 failed, 0 skipped), superseding the
+earlier "pending review, not yet tested" state. No canonical suite, `oracle-test`,
+host or other operational act. It verifies no content, removes no blocker or
+`HOST_UNATTESTED` and closes no gate. Trust model `/6` supersedes the `/5` and "no
+loader" statements below.
+[Handback §7](review/rp11-evidence-set-loader-handback.md#7-codex-independent-review-and-disposition-2026-12-05).
+
 **Current RP-11 position (2026-11-28).** Peter approved the single-host
 [policy decisions D-1 through D-10](review/rp11-single-host-pass-a-amendment-candidate.md#14-owner-policy-decisions--2026-11-28).
 A future pass stops on a material mismatch and preserves evidence. Development

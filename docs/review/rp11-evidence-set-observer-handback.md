@@ -1,5 +1,11 @@
 # RP-11 selected evidence set observer and judgement — handback
 
+*Later change (2026-12-05): a separate content load was added to the same module
+and trust model `/6` replaced `/5`
+([loader handback](rp11-evidence-set-loader-handback.md)). The "no loader", "no
+content is read" and pin statements below are history for the module; they remain
+true of the observer itself.*
+
 2026-12-04 · Implementer: Claude · **Codex R1 (two important findings) remediated,
 §6; Codex re-review found one test defect, remediated (§6, R1 re-review); Codex R2
 re-review complete: accepted for this inert, unwired slice only, with no unresolved

@@ -18,7 +18,18 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
-**Latest slice (2026-12-05): observer late mount-table ordering hardening.** Inert,
+**Latest slice (2026-12-05): evidence set content loader. Codex independent
+read-only review complete, no unresolved finding; accepted for this inert, unwired
+slice only.** Uncommitted. A separate
+`load_evidence_set` in `tools/rp11_evidence_set.py` returns the bytes of the one
+selected set only after its metadata passes the fixed policy; it verifies nothing
+and removes no blocker. Trust model `/6` (implementation-state wording only) is
+pinned; `/5` is refused. Codex: focused module 1,377 passed, related selection
+5,801 passed, scope selection 691 passed (overlapping; 0 failed, 0 skipped). All
+gates and `HOST_UNATTESTED` remain.
+[Handback §7](rp11-evidence-set-loader-handback.md#7-codex-independent-review-and-disposition-2026-12-05).
+
+**Earlier slice (2026-12-05): observer late mount-table ordering hardening.** Inert,
 unwired, uncommitted. Codex R1 **failed** (1,156 passed, 41 failed; test defects) and
 was remediated in tests and documents; **Codex final re-review complete, no unresolved
 finding, accepted for this inert slice only** (focused modules 1,197 passed). All
@@ -334,6 +345,39 @@ Claude session could not reach `oracle-test` (documented sandbox SSH artifact), 
 parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
+
+**Evidence set content loader (2026-12-05): Codex independent read-only review
+complete; accepted for this inert, unwired slice only.** No unresolved
+implementation, safety, security, trust-model, scope or documentation finding. This
+supersedes the "review pending" and "no test has been run" states of this slice,
+which are history: the implementation session could run no `pytest`.
+
+* **Codex evidence**, final implementation tree, before this documentation-only
+  update; local, unprivileged, `TEST_DATABASE_URL` unset, invented bytes and
+  temporary directories only: focused `tests/test_rp11_evidence_set.py` **1,377
+  passed** in 3.97s; related 13-module RP-11 selection **5,801 passed** in 26.97s;
+  scope selection **691 passed** in 2.09s; each 0 failed, 0 skipped (selections
+  overlap). Hook guards all 40 (26 refused, 14 allowed); `git diff --check` clean;
+  trust-model SHA-256
+  `ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0` independently
+  matched the pin.
+* **Reviewed:** the load's own descriptor-held observation; exact fixed selection
+  and 17-file listing; metadata policy and size bounds before reading;
+  held-descriptor bounded `pread` twice; deterministic `EvidenceFile` bundle; all
+  object, listing and directory rechecks with the mount table read last;
+  fail-closed exception and close handling; metadata-only observer unchanged in
+  behavior; no semantic validator, parser, hasher, writer or wiring; trust model
+  `/6` differs from `/5` only in implementation-state wording and `/5` is refused.
+* **Remaining:** every blocker, including `evidence-set-content-unverified` and
+  `HOST_UNATTESTED`, and every gate.
+* **Not done:** no canonical suite, `oracle-test`, real `/proc` observer run,
+  root-owned real set, host contact, source acquisition, provisioning, real
+  approval or evidence record or identity, A-2/AUTH, SA-2 build or install, service
+  activation, `run_pass_a`, rehearsal, staging or production.
+
+No operational act is authorized
+([handback §7](rp11-evidence-set-loader-handback.md#7-codex-independent-review-and-disposition-2026-12-05)).
+The entry below is the previous slice.
 
 **Observer late mount-table ordering hardening (2026-12-05; Codex R1 remediated; final
 re-review complete, accepted for this inert slice).** Claude moved the second mount-table reading and byte-identity check to be

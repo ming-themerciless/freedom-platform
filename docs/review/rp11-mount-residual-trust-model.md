@@ -1,12 +1,39 @@
 # RP-11 mount residual trust model
 
-**Record version:** `rp11-mount-residual-trust-model/2` · **Drafter:** Claude,
-2026-11-30 · **Direction:** owner, 2026-11-30
+**Record version:** `rp11-mount-residual-trust-model/5` · **Drafter:** Claude,
+2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04 · **Direction:** owner,
+2026-11-30
 ([mount residual handback §5](rp11-mount-residual-handback.md#5-decision-needed),
-option 1)
+option 1) and 2026-12-03 ([version 4 handback](rp11-trust-model-v4-handback.md));
+version 5 corrects statements of implementation state only, on Codex review R1 of
+2026-12-04 ([evidence set observer handback](rp11-evidence-set-observer-handback.md))
 
 Version 2 corrects TM-1, TM-2, TM-5 and one row of §4 after Codex review R1 of
-version 1.
+version 1. Version 3 follows the owner's decision of 2026-11-30 that a release may
+not rest on undertakings for TM-7 and TM-8 alone and that confirmation is a
+prerequisite to activation: it moves the end of TM-7, bounds TM-8, and aligns §5
+and §6. TM-1 to TM-6 and §4 are unchanged. Version 4 follows the owner's decision
+of 2026-12-03: it adds the selected activation evidence root and its evidence sets
+to what is protected (§2), aligns TM-8 with the selected storage-and-authority
+policy, and aligns §6. TM-1 to TM-7, the table and blind spots of §4 and §5 are
+unchanged; the words *protected object* in them now include the objects added.
+Codex review R1 of version 4, before any acceptance of it, found that TM-8
+excluded a POSIX ACL on the set files only; it now excludes one on the evidence
+root and every set directory too. The version stayed 4 and the pin changed then.
+
+Version 5 follows the inert evidence set observer and its judgement
+(`tools/rp11_evidence_set.py`), which were written after version 4 was pinned and
+which that version therefore could not describe: its §2 and TM-8 stated that
+nothing observes a set directory or a set file or judges the requirements of TM-8
+on one. Version 5
+changes only the sentences of §2 and TM-8 that state what is observed or judged,
+and one clause of TM-8 on what is observed. TM-1 to TM-7, the table and blind
+spots of §4, §5 and §6 are byte-identical to version 4, and so are every
+assumption and requirement of TM-8, every protection and storage rule, every
+refusal and every blocker. The change claims no host observation, no evidence
+content, no history, authorship, retention or confirmation of any set, no other
+set, no residual evidence and no gate. The pin changes and the pinned version 4 is
+refused.
 
 `tools/rp11_residual_acceptance.py` pins the SHA-256 of this file. Any edit is a
 different record: the pin, and normally the version, must change, and acceptance
@@ -29,9 +56,28 @@ Nothing here says that any host meets any assumption. It authorizes nothing.
 ## 2. What is protected
 
 The integrity of what is read at the checkout parent and its chain, the approval
-keeper and the bundle root: no identity outside the trusted set can change those
-bytes, ownership or names, or put others in their place. Confidentiality of
-those objects is not claimed.
+keeper and the bundle root, at the activation evidence root
+`/var/lib/fb-rp11-activation-evidence` and its chain, and of every evidence set
+below that root, that is each set directory and each of its files (TM-8): no
+identity outside the trusted set can change those bytes, ownership or names, or
+put others in their place. Each of these is a **protected object**. This section
+claims no confidentiality for any of them; the limit on who reads retained
+evidence is TM-8's.
+
+**The evidence objects are selected, not observed.** None is provisioned. The
+collector of mount residuals does not take the evidence root or anything below it
+as a subject, so **no finding, acceptance or limitation of §4 covers them**. Two
+read-only observers of them exist, inert and unwired. The root observer reads the
+metadata of the root and its ancestors and the mount table. The evidence set
+observer reads, for **one** set that a caller selects by activation and attempt,
+the metadata of that set directory and of each file in it (type, mode, owner,
+group, device, inode, whether a POSIX access or default ACL is present, and for
+files the link count and size), the names listed in the set directory and the
+mount table. **It reads no file content, looks up no other set and has observed no
+real host.** A pure judgement of its facts always ends with blockers: nothing
+shows when or how a set was written, who wrote it, that it is unchanged or
+retained, or that any confirmation covers it. Protecting an object in this record
+shows nothing about it.
 
 ## 3. Assumptions
 
@@ -97,19 +143,26 @@ they are enabled, any restriction on them and the kernel patch level.
 user, PID and mount namespaces, from the real process tree, with no process
 hiding.
 
-**TM-7, timing and quiescence.** From the start of collection until the release
-read-back, no trusted principal or privileged service mounts or unmounts,
-creates a namespace that holds a view of a protected object, starts an export,
-or runs provisioning, synchronization, package, unit or restore work. The
-attending issuer is responsible for this. If it may have been broken, or the host
-restarted, stop and begin a new attempt: **the code detects neither**. The
-snapshot is not atomic. In a judgement that otherwise passes, the attempt starts
-after the record's issue and the record lives at most 15 minutes, so the
-snapshot is less than 15 minutes old at the swap. **Nothing after the release is
-covered.** A later startup does not collect or judge these residuals again. The
-checkout-parent impact judgement has no lock or record, so **the code puts no
-limit on the age of its snapshot**; this assumption then runs until the change it
-precedes has been made.
+**TM-7, timing and quiescence.** From the start of collection until the end of
+the confirmation observation, no trusted principal or privileged service mounts
+or unmounts, creates a namespace that holds a view of a protected object, starts
+an export, or runs provisioning, synchronization, package, unit or restore work.
+The confirmation observation is the one the activation marker states: it is made
+after the candidate approval has been read back and is the last observation before
+the marker is published. The attending issuer is responsible for this. If it may
+have been broken, or the host restarted, stop and begin a new attempt: **the code
+detects neither** during that interval. The snapshot is not atomic. In a judgement
+that otherwise passes, the attempt starts after the record's issue and the record
+lives at most 15 minutes, so the snapshot is less than 15 minutes old at the
+instant judged. **The activation act is the trusted, atomic publication of the
+activation marker.** This assumption does not cover that act, the time between the
+end of the observation and it, or anything after it: the act relies on TM-1 and
+nothing attests it. **Nothing after the confirmation observation is covered.** A
+swap or read-back that no activation marker follows activates nothing under this
+record. A later startup does not collect or judge these residuals again. The
+checkout-parent impact judgement has no lock, record or marker, so **the code puts
+no limit on the age of its snapshot**; this assumption then runs until the change
+it precedes has been made.
 
 **TM-8, retained evidence.** The snapshot and acceptance bytes are kept where
 only trusted principals can read or write them (`root:root`, files `0400` in a
@@ -117,8 +170,57 @@ only trusted principals can read or write them (`root:root`, files `0400` in a
 the host. The snapshot holds other namespaces' mount tables, whose sources and
 options can name remote hosts, shares or users. Reports carry digests only. A
 digest shows that bytes are consistent, **not who collected them**: authenticity
-rests on the collector and the storage being trusted. The location, writer and
-retention period are not decided, and nothing saves these bytes today.
+rests on the collector and the storage being trusted. TM-3 states the most that
+identities outside TM-1 do with a protected object; of the retained evidence they
+read nothing.
+
+The selected storage and authority are those `tools/rp11_marker_storage_policy.py`
+states, repeated here, with these further requirements of 2026-12-03: no POSIX
+access or default ACL on the evidence root or on any set directory, and each set
+file a regular file with no POSIX ACL and exactly one hard link. A mode does not
+exclude an ACL that lets another identity in. The unwired observers of §2 and
+their judges cover, as those facts show them: the presence of such an ACL on the
+evidence root and, for the one selected set, on its directory and each of its
+files; the exact names in that directory; the type, owner and mode of that
+directory and those files; and the link count of those files. They cover nothing
+else of TM-8: not who wrote a set, that
+it was written once and never changed or replaced, what it holds, that it is
+retained, or any set other than the one selected, and **neither has observed a
+real host**. No hard-link count is stated for a directory.
+
+* the evidence root is `/var/lib/fb-rp11-activation-evidence`, a `root:root` `0700`
+  directory with no POSIX access or default ACL;
+* each evidence set is one directory directly below it, named
+  `<activation id>.<attempt id>`, `root:root` `0700`, with no POSIX access or
+  default ACL;
+* a set directory holds exactly these files and nothing else:
+  `candidate.json`, `marker.json`, `activation-facts.json`,
+  `pre-issue-attestation.json`, `evidence-tm-1.bin`, `evidence-tm-2.bin`,
+  `evidence-tm-3.bin`, `evidence-tm-4.bin`, `evidence-tm-5.bin`,
+  `evidence-tm-6.bin`, `evidence-tm-7.bin`, `evidence-tm-8.bin`,
+  `mount-table.json`, `mount-snapshot.json`, `mount-acceptance.json`,
+  `core-manifest.json` and `owner-approval.json`;
+* each of these is a regular file, `root:root` `0400`, with no POSIX ACL and
+  exactly one hard link;
+* each set is **immutable and written once**: it is written to a private staging
+  directory, synced and named without replacing, and a correction never changes a
+  named set. A name outside the list, a staging directory or a private temporary
+  file is no part of a set and is never authority. This is a rule on the trusted
+  writer: no file attribute enforces it or is assumed, and a mode does not stop
+  `root`;
+* writing, revocation, reconciliation, manual recovery and any later disposal are
+  selected for effective uid 0 only, which is not approval;
+* a set is kept at least 90 days after the later of candidate expiry and explicit
+  revocation, a manual-recovery or incident hold forbids disposal, and no deletion
+  or disposal procedure exists.
+
+**No writer or loader exists, none of these objects is provisioned, none has been
+observed on a real host, and nothing saves these bytes today.** This assumption is confirmed only as of the
+confirmation observation, for bytes already kept then. In the selected order the
+snapshot and acceptance are kept under the evidence root by then and the named
+set is written afterwards, so **no confirmation covers a named set directory or
+its files**. No record states anything about its own storage, so it is never shown
+for the activation marker.
 
 ## 4. Accepted limitations
 
@@ -149,14 +251,18 @@ have no code of their own:
 ## 5. Not covered
 
 Anything a trusted principal does; kernel, filesystem or hardware defects;
-anything below the operating system; changes after the release; an unstated
-restore; and a fabricated snapshot.
+anything below the operating system; changes after the confirmation observation,
+including during the publication of the marker; an unstated restore; and a
+fabricated snapshot.
 
 ## 6. Real-host attestation: still required
 
 Accepting limitations under this record does not show that a host meets TM-1 to
 TM-8. A later attestation of the real host must do that, under its own
-authority. **Its content, procedure, author and binding to an attempt are not
-defined, and none exists.** Until one is designed, reviewed and made, the
-issuance and impact judgements refuse with `mount-residual-host-unattested`,
-whatever else is supplied, and the operational gate stays closed.
+authority. Inert, unwired drafts state the bytes and bindings of a pre-issue
+record, which can only undertake TM-7 and TM-8, and of the activation marker that
+confirms them. **No procedure, collector, author or writer is defined, the
+evidence storage of TM-8 is selected and not provisioned, and no attestation or
+marker exists.** Until one is designed, reviewed, wired and made, the issuance and
+impact judgements refuse with `mount-residual-host-unattested`, whatever else is
+supplied, and the operational gate stays closed.

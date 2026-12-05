@@ -1,8 +1,10 @@
 """RP-11 Pass A: read the filesystem facts the issuance policy judges.
 
-**Review precursor. Not wired, not covered, not authority.** Its only importer is
-the equally unwired ``rp11_mount_residual``, which uses its mount table parser and
-which nothing imports. It has no command line and no caller. It writes, creates, renames,
+**Review precursor. Not wired, not covered, not authority.** Its only importers are
+the equally unwired ``rp11_mount_residual``, which uses its mount table parser,
+``rp11_evidence_root``, which uses its directory and mount table reading, and
+``rp11_evidence_set``, which uses those and its entry examination and which
+nothing imports. It has no command line and no caller. It writes, creates, renames,
 removes, changes, locks and executes nothing. No real directory, record or
 approval exists.
 
@@ -131,7 +133,8 @@ class ObservationRefused(ValueError):
     })
     SUBJECTS = frozenset({
         "request", "keeper", "bundle-root", "bundle", "reserved", "mount-table",
-        "checkout-parent", "checkout-entry",
+        "checkout-parent", "checkout-entry", "evidence-root",
+        "evidence-set", "evidence-set-file",
         "current-record", "staged-record", *BUNDLE_FILES,
     })
 

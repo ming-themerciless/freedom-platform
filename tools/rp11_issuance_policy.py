@@ -3,8 +3,11 @@
 **Review precursor. Not wired, not covered, not authority.** Its only importers
 are the equally unwired fact observer, ``rp11_issuance_observer``, rehearsal
 contract, ``rp11_issuance_contract``, mount residual precursor,
-``rp11_mount_residual``, residual acceptance, ``rp11_residual_acceptance``, and
-host attestation contract, ``rp11_host_attestation_contract``.
+``rp11_mount_residual``, residual acceptance, ``rp11_residual_acceptance``, host
+attestation contract, ``rp11_host_attestation_contract``, activation marker,
+``rp11_activation_marker``, marker storage policy,
+``rp11_marker_storage_policy``, evidence root observer,
+``rp11_evidence_root``, and evidence set observer, ``rp11_evidence_set``.
 It imports the acceptance only inside the residual judgement, to recompute from
 retained bytes. It has no command line and no caller. It performs no I/O: it
 reads no file, clock, environment or process, writes nothing and builds no
@@ -85,9 +88,11 @@ Mounts
 
 Host attestation
     The trust model states assumptions about the host. A real-host attestation of
-    them is required. ``rp11_host_attestation_contract`` states its bytes and
-    bindings, unwired; nothing here reads it, no procedure makes one and none
-    exists. ``HOST_UNATTESTED`` therefore adds a
+    them is required. ``rp11_host_attestation_contract`` and
+    ``rp11_activation_marker`` state its bytes and bindings, unwired; nothing
+    here reads either, no procedure makes one and none exists. **The release
+    judged here has no marker step**, so it does not yet carry the owner's rule
+    that confirmation precedes activation. ``HOST_UNATTESTED`` therefore adds a
     refusal to every issue, release and impact judgement, whatever else is
     supplied. It is a constant and not a parameter. **The gate is closed.**
 

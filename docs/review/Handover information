@@ -328,6 +328,310 @@ parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
 
+**Evidence set observer precursor (2026-12-04; Codex R1 remediated; R2 re-review complete, accepted for this inert slice).** Claude
+added the inert, unwired, read-only `tools/rp11_evidence_set.py`: for one set named
+by exact activation and attempt ids under the fixed
+`/var/lib/fb-rp11-activation-evidence`, a no-follow, descriptor-bound observation of
+the root chain, the set directory, its complete listing and each of the 17 entries'
+metadata (type, owner, mode, POSIX ACL presence, identity, link count, size), the
+mount table read twice (the second time as the **last** observation, after every file,
+listing and directory recheck), and rechecks that refuse swaps, additions and removals. **No
+set file is read.** A pure judgement requires `root:root` `0700` directories and
+exactly `SET_FILES` as regular `root:root` `0400` single-link files within their
+nonzero caps, with no POSIX ACL. It never returns empty. The root-only judgement is
+unchanged and still returns `evidence-set-objects-unobserved`; only a problem-free
+set judgement replaces it, with `evidence-set-write-once-history-unproven`,
+`-authorship-unauthenticated`, `-content-unverified`, `-retention-unproven`,
+`-confirmation-uncovered` and `evidence-other-sets-unobserved`, beside
+`evidence-root-mount-residual-unevidenced` and `mount-residual-host-unattested`.
+**Selected or synthetic facts are not host observation or attestation.**
+**Codex R1 found two important issues; both are remediated.** R1-1: the active
+digest-pinned trust model `/4` still said that nothing observes a set directory or
+file or judges TM-8's set requirements, which this module made untrue. The successor
+`rp11-mount-residual-trust-model/5` (SHA-256 `458cf93e…7be1`) changes only the §2
+and TM-8 sentences on what is observed or judged, plus one TM-8 clause. It preserves
+TM-1 to TM-8, all protection policy, refusals and blockers, and claims no host
+observation, evidence content, history, authorship, retention, confirmation, other
+set or residual evidence. Every pin consumer takes `/5` and refuses `/4`. R1-2: the
+second mount-table reading came before the file, listing and directory rechecks, so
+a mount added after it was missed; it is now the last observation, and tests refuse a
+table change at each late phase. No loader, validator, writer, disposal, recovery or revocation procedure or
+wiring; no host contact; no gate closes; uncommitted. **Not run (at remediation time;
+superseded by the final disposition below):** the remediation
+session's permission mode held pytest and the hook-guard script, so no test, skip or
+hook result existed for the remediated tree; only `sha256sum` and `git diff --check`
+ran. The figures of the earlier tree (919 and 4,597 passed, 691, 1,395 and 875) are
+not carried over. **Codex R1 re-review found one test defect, now remediated:**
+`test_an_altered_acceptance_record_is_refused_with_its_own_digest` in
+`tests/test_rp11_residual_acceptance.py` mutated the trust-model version to `/5`,
+which `accept()` now produces, so nothing changed and the test failed. Claude changed
+that case to the superseded `/4`; its expected `mount-residual-trust-model` refusal
+and purpose are unchanged, no production behavior changed, and a read of the
+neighbouring trust-model and schema mutations found no other no-op. That session
+could not run pytest either, so there was still no test result then. *(Re-review was
+pending when written; the disposition follows.)*
+[Handback](rp11-evidence-set-observer-handback.md).
+**Final Codex disposition (R2 re-review, evidence set observer): no unresolved
+implementation, safety, security or documentation finding within this inert, unwired
+slice; accepted for this slice only.** R1-1, R1-2 and the re-review test defect are
+resolved. Codex reviewed the exact observer ordering (the second mount-table reading
+is the last observation) and the scope of the successor record `/5`. Codex's
+independent results on the post-remediation tree, preceding this documentation-only
+update (local, unprivileged, `TEST_DATABASE_URL` unset): the focused evidence-set
+module **1,025 passed** in 2.73s, run before the aggregate (overlaps it); 13-module
+semantic selection (the evidence-set module and every listed dependent RP-11 module)
+**4,729 passed** in 21.86s, 0 failed, 0 skipped; scope selection (static assets,
+filesystem layout, A-3 projection, cleanup, current approval) **691 passed** in
+1.98s, 0 failed, 0 skipped; `.claude/hooks/test_guards.py` all 40 cases passed (26
+refused, 14 allowed); `git diff --check` clean on tracked files; SHA-256
+`458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1` of
+`rp11-mount-residual-trust-model.md` independently matched
+`tools/rp11_residual_acceptance.py`. **Preserved history:** Codex's first semantic
+run after the R1 remediation had **4,728 passed, 1 failed**, the no-op `/5` mutation
+above; Claude corrected it to `/4`, and the 4,729-pass run is the disposition
+evidence. **Out of scope, future review item (not an unresolved defect here):** the
+evidence root observer's and issuance observer's late mount-table recheck ordering.
+No canonical suite and no `oracle-test` run. **Remaining product blockers,
+unchanged:** `evidence-root-mount-residual-unevidenced`,
+`evidence-set-write-once-history-unproven`, `evidence-set-authorship-unauthenticated`,
+`evidence-set-content-unverified`, `evidence-set-retention-unproven`,
+`evidence-set-confirmation-uncovered`, `evidence-other-sets-unobserved`,
+`mount-residual-host-unattested`; absent content loader, semantic validator, writer,
+disposal, manual recovery and revocation procedures, identity authentication and any
+issuance, activation, publication, recovery or startup wiring; `HOST_UNATTESTED`
+remains. **No gate closes, and no host, real record, content, source, provisioning,
+A-2/AUTH, SA-2, service, `run_pass_a`, rehearsal, staging or production activity
+occurred.** No review is outstanding for this slice; the acceptance authorizes no
+wiring, provisioning or host act.
+[Handback §8](rp11-evidence-set-observer-handback.md#8-codex-r2-re-review-and-final-disposition-2026-12-04).
+
+**Trust-model version 4 (2026-12-03; Codex R1 remediated, re-review complete).** On the
+owner decision of 2026-12-03, Claude revised the record to
+`rp11-mount-residual-trust-model/4` and re-pinned it. The selected
+`/var/lib/fb-rp11-activation-evidence`, its set directories and set files are now
+protected objects; TM-8 states the storage policy's location, 17 set files, `0700`
+directories, `0400` files, write-once rule, uid 0 writing and retention. Each set
+file is a regular file with no POSIX ACL and one hard link. **Codex R1** (R1-1,
+important) found that no ACL rule covered the evidence root or the set directories;
+remediated: both must have no POSIX access or default ACL, with no hard-link count
+stated for a directory. The `/4` bytes were re-pinned (SHA-256 `1cd5191f…7ad3`). **Superseded
+2026-12-04 by `/5` (see above); `/4` is refused.**
+TM-1 to TM-7
+and §4 to §5 are byte-identical to version 3. Records naming version 3 are refused;
+no real record exists, so nothing is migrated. **This states policy, not
+observation or attestation.** In the unwired evidence root judge,
+`evidence-root-mount-protection-missing` is replaced by two blockers that remain:
+`evidence-root-mount-residual-unevidenced` (the residual collector's subjects do not
+include the evidence objects) and `evidence-set-objects-unobserved`;
+`mount-residual-host-unattested` stays. No observer extension, writer, loader or
+wiring; no host contact; no gate closes; uncommitted. Local, `TEST_DATABASE_URL`
+unset, after the R1 remediation: 12 semantic modules **3,678 passed**; scope guards **690 passed**; entry and
+Pass A modules **1,395 passed, 2 skipped**; broader guards **873 passed, 10 skipped,
+3 failed** (the previously disclosed three); hook guards all 40 passed.
+[Handback](rp11-trust-model-v4-handback.md).
+**Final Codex disposition (R1 re-review, trust model `/4`): no unresolved
+implementation, safety or documentation finding within the inert, unwired
+trust-model `/4` slice.**
+Codex's independent results on the post-R1 tree, preceding this documentation-only
+update (local, unprivileged, `TEST_DATABASE_URL` unset): post-R1 12-module semantic
+selection **3,678 passed** in 20.51s, 0 failed, 0 skipped; scope selection (static
+assets, filesystem layout, A-3 projection, cleanup, current approval) **690 passed**
+in 2.06s; `.claude/hooks/test_guards.py` all 40 passed; `git diff --check` clean;
+SHA-256 `1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3` verified
+and exactly matching `tools/rp11_residual_acceptance.py`; broader guards **873
+passed, 10 skipped, 3 failed** in 91.27s. The failures are the disclosed unrelated
+local conditions (missing `jeepney` import;
+`docs/operations/rp11-current-approval-procedure.md` line 90 wording; Route 3 S2.1
+local `libc6`/package drift failing the mutation-log assertion). That row is not
+green and no baseline comparison is claimed. No canonical suite and no host was used.
+Blockers retained: `evidence-root-mount-residual-unevidenced`,
+`evidence-set-objects-unobserved`, `mount-residual-host-unattested`, and absent
+writer, loader, recovery and startup wiring. All operational gates remain closed;
+no forbidden action was performed.
+[Handback §7](rp11-trust-model-v4-handback.md#7-codex-r1-re-review-and-final-disposition).
+
+**Evidence root observer precursor (2026-12-03; Codex R1 remediated, re-review
+complete).** Claude
+added the inert, unwired, read-only `tools/rp11_evidence_root.py`: no-follow,
+descriptor-bound owner, mode, identity and POSIX ACL facts of the selected
+`/var/lib/fb-rp11-activation-evidence` and its ancestors, the complete mount table
+read twice, change checks, and a containment judgement (`root:root` `0700`; safe
+root-owned ACL-free ancestors; aliases, stacked, `idmapped`, filesystem type,
+device mismatch and any mount at or inside the root refused). No evidence content
+is listed or read. **The judgement never returns empty:**
+`evidence-root-mount-protection-missing` (the digest-pinned trust model, unchanged,
+does not protect the evidence root) and `mount-residual-host-unattested` stay. *(Recorded before trust-model version 4; superseded by the 2026-12-03 version 4 entry above.)* Set
+directories and files are not observed. No writer, loader, recovery or startup
+wiring. **Codex R1** found two defects, remediated: (R1-1, important, fail-closed)
+the judge accepted identical duplicate facts and any order, so the directory tuple
+was unbounded; it now requires exactly one fact per chain step, in order, checks
+the count before examining any element, and otherwise returns only
+`evidence-root-facts-not-chain` and the blockers. (R1-2, important, documentation)
+the older storage policy blocker sentence is now locally marked superseded for the
+root and ancestors only. Local synthetic tests after R1, `TEST_DATABASE_URL` unset:
+new module **200 passed**; with the eleven related modules **3,648 passed**;
+broader guards **873
+passed, 10 skipped, 3 failed** (the previously disclosed three). No host contact,
+no acceptance claimed, no gate closes, uncommitted.
+[Handback §7](rp11-evidence-root-observer-handback.md#7-codex-r1-and-remediation-2026-12-03).
+**Final Codex disposition (R1 re-review, evidence root observer): no unresolved
+implementation, safety or documentation finding within this inert, unwired slice.**
+Codex's independent results on the post-R1 tree, preceding this documentation-only
+update (local, unprivileged, `TEST_DATABASE_URL` unset): expanded 12-module semantic
+selection **3,648 passed** in 19.68s; scope selection **690 passed** in 2.09s;
+`.claude/hooks/test_guards.py` all 40 passed; `git diff --check` clean;
+documentation-sensitive rejected-scope and storage-vocabulary selection **391 passed,
+7 skipped, 2 failed** in 6.00s, exactly the disclosed unrelated failures (missing
+local `jeepney`; the approval procedure's line 90 wording). Codex did not rerun the
+Route 3 broad guard: the broader **873 passed, 10 skipped, 3 failed** above is
+Claude's run, not independent evidence. **Still blockers:**
+`evidence-root-mount-protection-missing`, unobserved set directories and set files,
+`HOST_UNATTESTED`, and no writer, loader, recovery or startup wiring. *(Recorded before trust-model version 4; superseded by the 2026-12-03 version 4 entry above.)* No host contact,
+no gate closes, uncommitted.
+[Handback §8](rp11-evidence-root-observer-handback.md#8-codex-r1-re-review-and-final-disposition).
+
+**Next:** no review is outstanding for this slice; the review authorizes no wiring,
+provisioning or host act. The storage policy statement below that no observer covers the evidence
+root is answered only for the root and ancestors, by this unwired precursor.
+Trust-model protection and set directory and file observation remain blockers. *(Recorded before trust-model version 4; superseded by the 2026-12-03 version 4 entry above.)*
+
+**Marker storage-and-authority policy precursor (2026-12-02; Codex R1 remediated,
+re-review complete).** Owner decisions applied conservatively: the existing keeper
+`/var/lib/fb-rp11-approval` and its one issue/revocation lock are the only lock;
+fixed leaves for the inactive candidate and the marker beside
+`current-approval.json`; a separate protected sibling
+`/var/lib/fb-rp11-activation-evidence` holds one immutable evidence set per
+activation and attempt (core manifest, no digest cycle); mutation, issue,
+revocation, reconciliation and manual recovery are effective uid 0 only, which is
+not approval; attestor, confirmer and owner are exact `(identity, role)` allowlist
+pairs; the owner approval is fresh per attempt and lock acquisition, non-reusable,
+and grants only permission to publish that exact marker; the set is kept 90 days
+after the later of candidate expiry and revocation, a hold forbids disposal and
+nothing is deleted. Claude added the inert, unwired, pure
+`tools/rp11_marker_storage_policy.py`; these are **selected future policy**, not
+observed state and not authenticated authorship. **Codex R1** (independent run 884
+passed) found four defects, remediated: the publisher's policy now admits exactly
+`.lock` as the lock name and no other hidden name; both judgements require
+`effective_uid` and refuse any but 0; pre-publication enforces the existing 30 s
+observation-to-publication bound (an operational and rehearsal constraint; retained
+recovery is not held to it); and the documents no longer put implementation matters
+to the owner. Nothing is provisioned, written, published or contacted; the recovery
+reader, startup and `HOST_UNATTESTED` are unchanged. Local: new module **554
+passed**, expanded focused selection **3,146 passed**, guards **991 passed**.
+**Future implementation blocker (as recorded 2026-12-02):** no observer covers the
+evidence root. **Superseded 2026-12-03 for the root and its ancestors only:** that
+much is answered by the unwired evidence root observer precursor (Codex re-review
+complete). **Still blockers:** trust-model protection of the evidence root
+(`evidence-root-mount-protection-missing`) and observation of set directories and
+set files. *(Recorded before trust-model version 4; superseded by the 2026-12-03 version 4 entry above.)*
+**Selected consequences, mechanics still to design:** reading evidence needs root;
+the fixed keeper names hold one marker until revocation frees them. **Explicit
+inputs:** the actual stable human identity values. **Separate:** identity
+authentication, writer and loader, disposal and manual recovery, revocation,
+startup wiring, rehearsal.
+**Final Codex disposition (R1 re-review): no unresolved implementation, safety or
+documentation finding within this inert slice.** Codex's independent results, as
+supplied to the implementer and preceding this documentation-only update: storage,
+publication and recovery modules **964 passed** in 10.28s; expanded 10-module
+semantic set **3,146 passed** in 16.03s; scope guards **991 passed** in 3.95s;
+`.claude/hooks/test_guards.py` all 40 passed; `git diff --check` clean; broader
+guards **871 passed, 10 skipped, 3 failed** in 84.85s, exactly the disclosed
+unrelated failures (missing local `jeepney`;
+`docs/operations/rp11-current-approval-procedure.md` line 90 wording; Route 3 S2.1
+local `libc6`/package drift). No review is outstanding for this slice. All gates
+and `HOST_UNATTESTED` remain, the work is uncommitted, and no wiring or host act is
+authorized.
+[Handback §8](rp11-marker-storage-policy-handback.md#8-codex-r1-re-review-and-final-disposition).
+
+**Marker reconciliation precursor (2026-12-01; Codex final review complete).** Owner
+decisions: the marker publisher's lock is the keeper's issue and revocation lock,
+with no second lock or order; a future startup or recovery path takes it and fully
+revalidates candidate and marker; a valid marker is adopted only after a directory
+`fsync` and a second read, including after an interrupted or `RecoveryRequired`
+publication; invalid, expired or mismatched state fails closed for manual recovery
+and is never deleted, quarantined or replaced; and the small final-check-to-rename
+gap is accepted under the trusted-writer model. Claude added the inert, unwired,
+read-only `tools/rp11_marker_recovery.py` (typed adopted, inactive and
+manual-recovery results; a missing marker is inactive, never adopted) and moved
+the directory, lock and read mechanics into a shared session the publisher also
+uses. Exercised only with fakes and temporary directories; startup, the current
+approval adapter and `mount-residual-host-unattested` are unchanged.
+**This supersedes only three items of the publication blockers below:** the
+completed-versus-interrupted marker provenance distinction (superseded by
+revalidation-based handling: under the keeper lock the exact candidate and marker
+are fully revalidated, synced and reread; a valid state is adopted even after an
+interruption or `RecoveryRequired`, and an invalid, expired or mismatched state is
+manual recovery, so provenance need not be distinguished); lock ordering with the
+keeper lock (now one lock); and the final-check gap (now an accepted residual, not
+closed). Crash and power-loss behavior is not tested and nothing is wired. **Retained:** startup wiring and a wired reader; storage,
+location, writer, retention and authorized identities; semantic candidate review
+and owner-approval binding; evidence storage; the manual-recovery procedure and
+revocation. No gate closes.
+**Final Codex disposition (re-review of the R1 and R2 documentation remediations): no unresolved implementation, safety or documentation finding within this inert slice.** Source review accepts: the one pre-existing keeper issue/revocation lock with no second lock or order; no-follow, bound reads of directory, lock, marker and candidate; full activation-contract revalidation of the exact candidate and marker against the supplied evidence; directory `fsync` followed by identical-byte-and-metadata rereads and a second time and expiry judgement; typed adopted, inactive and manual-recovery outcomes with a missing marker inactive; fail-closed handling of invalid, expired, mismatched, racing, syscall, clock, close and interruption state; no mutation, deletion, quarantine, replacement, startup hook, current-adapter change or `HOST_UNATTESTED` relaxation; valid state after an interrupted or `RecoveryRequired` publication handled by revalidation, not provenance inference; and the final-check-to-rename scheduling window remaining an explicit, accepted limitation under the trusted-writer model. Codex's independent runs (local, `TEST_DATABASE_URL` unset, invented bytes and temporary directories only): recovery and publisher modules **403 passed** in 8.64s; those two plus the activation marker, host attestation, residual acceptance, issuance policy, mount residual, issuance contract and publication review modules **2,585 passed** in 16.04s; static assets, filesystem layout, A-3 projection, observer containment and two cleanup scope scans **371 passed** in 2.19s; broader guards (rejected scope, storage vocabulary, Route 3 release record, static assets) **861 passed, 10 expected skips, 3 failed** in 89.06s, the three being pre-existing, unrelated and already disclosed (local `jeepney` missing; `docs/operations/rp11-current-approval-procedure.md` line 90 wording; `test_the_read_only_verifications_also_run_the_whole_gate[S2.1]`); `git diff --check` clean. An earlier attempt at the broader guard run was invalidated by `/tmp` disk-quota exhaustion (121 setup errors and follow-on failures); Codex removed only the exact disposable pytest directories its review created, restored quota and reran; the invalid run is not product evidence. Not exercised: the canonical suites, a disposable host, the real `/proc` observer suite, startup wiring or any operational gate. **All gates remain: no source acquisition, provisioning, real approval, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`, rehearsal, staging or production; `HOST_UNATTESTED` remains.** [Handback](rp11-marker-recovery-handback.md).
+
+**Marker publication precursor (2026-11-30; Codex final review complete).** Claude
+added the inert, unwired `tools/rp11_marker_publication.py`: under one
+non-blocking `flock` it reads the candidate, takes the read-back instant, obtains
+the confirmation, judges it and publishes the marker with
+`renameat2(RENAME_NOREPLACE)`, with a 30-second observation-to-publication
+deadline and a terminal recovery-required state after publication. Path, names,
+uid and gid, modes, writer, attestor and confirmer identities and retention are
+required inputs. Exercised only with fakes and temporary directories.
+**Final Codex disposition: no unresolved implementation or safety finding.**
+Source review accepts the protected no-follow directory walk and lock binding;
+the candidate read under the exclusive lock; confirmation, judgement and
+deadline before the no-replace rename; exact write, metadata and `fsync` of a
+private temporary file; directory `fsync` and public read-back; conservative
+pre- and post-publication outcomes; removal of the writer's own temporary file
+only, with the public marker preserved; and the shared lock contract for future
+readers.
+Codex's independent runs: writer module **261 passed** in 2.99s; eight focused
+modules **2,443 passed** in 10.96s; static, filesystem, A-3, observer containment
+and two cleanup scope scans **370 passed** in 2.05s; broader guards **388
+passed, 7 expected database skips, 2 already disclosed unrelated failures** in
+5.73s. The runs precede this documentation-only update.
+**Blockers retained; nothing is wired, published or enforced** (as amended by the 2026-12-01 marker-recovery slice, which supersedes three items of the 2026-11-30 list: the marker-provenance bullet is superseded by revalidation-based handling (the recovery contract fully revalidates the exact candidate and marker under the keeper lock, syncs and rereads, adopts valid state even after interruption or `RecoveryRequired`, and sends invalid, expired or mismatched state to manual recovery, so it does not need to tell a completed marker from a crashed one); keeper-lock ordering is removed because there is now one keeper issue/revocation lock and so no order; and the final-check-to-rename gap is recorded below as an accepted residual, not as a blocker):
+
+* **startup wiring and the ordinary reader are absent, and no reader is wired to
+  take the same lock;**
+* **the operational manual-recovery procedure, the retry policy and marker
+  revocation remain undesigned and open;**
+* **policy, storage, writer, retention and identity decisions are open;** and
+* **evidence storage and candidate and owner-approval semantics are open.**
+
+**Accepted residual (owner decision 2026-12-01, not a blocker and not an open decision):** a small scheduling window remains between the publisher's final check and the `renameat2(RENAME_NOREPLACE)`. It is not closed technically; it is accepted under the trusted-writer model and stays a documented limitation.
+
+`mount-residual-host-unattested` stays; acceptance is of an inert precursor only
+and no gate closes. [Handback §5a](rp11-marker-publication-handback.md#5a-codex-final-review).
+
+**Activation marker contract (2026-11-30; Codex final review complete).** Owner
+decision: a release may not rest solely on the TM-7 and TM-8 undertakings;
+confirmation is a prerequisite to activation. Claude added an inert, unwired
+contract: an inactive approval candidate and an activation marker bound to its
+exact bytes, the activation and attempt, the pre-issue record, the residual
+evidence, the confirmation evidence and the candidate read-back. The trust model
+is now `/3`: TM-7 ends at the confirmation observation and publishing the marker
+is the activation act. The post-release confirmation is removed and old records
+refuse. This supersedes statements below that await that owner decision.
+**Nothing is wired or enforced:** startup is unchanged and still accepts a current
+record with no marker; `mount-residual-host-unattested` stays; no gate closes.
+**Final Codex disposition: no unresolved implementation or safety finding.**
+Source review accepts that a separate candidate stays invalid to the unchanged
+startup; a missing, malformed or mismatched marker refuses; the marker binds the
+exact candidate and read-back, activation and attempt, host and model, pre-issue
+and residual evidence and confirmation evidence; model `/3` and old records fail
+closed; and `HOST_UNATTESTED` and wiring are unchanged.
+Codex's independent runs: seven focused modules **2,182 passed** in 7.34s;
+static, filesystem, observer containment, A-3 and issuance contract selection
+**457 passed** in 2.72s; two cleanup scope scans **2 passed** in 0.17s;
+`git diff --check` clean. Codex reported no broader guard rerun. The runs precede
+this documentation-only update.
+**Explicit blockers retained:** atomic marker writer and procedure; the
+uncontrolled observation-to-publication interval; storage, writer, retention and
+authorized identities; semantic candidate review; startup wiring; owner approval
+binding; candidate cleanup and retry.
+[Handback §6a](rp11-activation-marker-handback.md#6a-codex-final-review).
+
 **Host attestation contract (2026-11-30; Codex final re-review complete).** Codex R1 found two blocking defects: a pre-release record could
 claim TM-7 and TM-8 met, and evidence digests were compared with nothing. The
 contract now has a pre-issue record (TM-1 to TM-6 outcomes; TM-7 and TM-8
@@ -357,9 +661,12 @@ no gate closes.** Retention, location, writer, who may attest and any per-issue
 owner approval are undecided.
 [Handback](rp11-host-attestation-contract-handback.md).
 
-**Next for this slice:** no review finding is open. The owner's answers to
-[handback §3](rp11-host-attestation-contract-handback.md#3-undecided--not-chosen-here)
-are next; release wiring waits on the two decisions named above.
+**Next for this slice:** no review is outstanding for the
+[activation marker contract](rp11-activation-marker-handback.md#6a-codex-final-review).
+Its review authorizes no wiring; the
+[retained blockers](rp11-activation-marker-handback.md#6a-codex-final-review) and
+[open items](rp11-activation-marker-handback.md#4-open-before-any-wiring) come
+first.
 
 **Current (2026-11-30):** the inert pre-publication semantic check is complete
 after Claude remediation and Codex re-review. The maximum approval lifetime and

@@ -1534,6 +1534,12 @@ _ROLE_REFERENCE_EXCEPTIONS = {
     "tools/rp11_a3_projection.py": (
         "from application.rp11.canonical import CanonicalError, canonical_bytes, parse_canonical\n",
     ),
+    # 2026-12-02, review precursor imported by nothing
+    # (``test_rp11_marker_storage_policy.py``): the evidence set, facts and owner
+    # approval use the one canonical serialization only.
+    "tools/rp11_marker_storage_policy.py": (
+        "from application.rp11.canonical import CanonicalError, canonical_bytes, parse_canonical\n",
+    ),
 }
 
 

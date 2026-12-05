@@ -1256,7 +1256,7 @@ def test_nothing_in_a_request_has_a_default() -> None:
 # --- containment -----------------------------------------------------------------------
 
 
-def test_the_observer_is_read_only_and_has_only_one_unwired_importer() -> None:
+def test_the_observer_is_read_only_and_has_only_unwired_importers() -> None:
     tree = ast.parse(MODULE.read_text(encoding="utf-8"))
     imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
@@ -1282,10 +1282,15 @@ def test_the_observer_is_read_only_and_has_only_one_unwired_importer() -> None:
     }
     for relative in ("infra", "tools", "application", "adapters", "domain"):
         for path in (ROOT / relative).rglob("*.py"):
-            # Its one importer is the mount residual precursor, which nothing
-            # imports (``test_rp11_mount_residual.py``).
-            importer = ROOT / "tools/rp11_mount_residual.py"
-            if path not in (MODULE, importer) and "__pycache__" not in path.parts:
+            # Its importers are the mount residual precursor
+            # (``test_rp11_mount_residual.py``), the evidence root observer
+            # (``test_rp11_evidence_root.py``) and the evidence set observer,
+            # which nothing imports (``test_rp11_evidence_set.py``).
+            importers = (
+                ROOT / "tools/rp11_mount_residual.py", ROOT / "tools/rp11_evidence_root.py",
+                ROOT / "tools/rp11_evidence_set.py",
+            )
+            if path not in (MODULE, *importers) and "__pycache__" not in path.parts:
                 found = observer_references(path.read_text(encoding="utf-8"))
                 assert not found, (path, found)
 

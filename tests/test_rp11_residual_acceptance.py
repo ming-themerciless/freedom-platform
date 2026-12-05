@@ -37,6 +37,8 @@ MODULE = ROOT / "tools/rp11_residual_acceptance.py"
 RECORD = ROOT / R.TRUST_MODEL_PATH
 MOUNTS = host().mounts
 ACCEPTED = COLLECTED + timedelta(seconds=1)
+#: The digest of version 4 as it was pinned until 2026-12-04 (Codex R1, evidence set).
+VERSION_4_SHA256 = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3"
 
 
 def sha(raw: bytes) -> str:
@@ -132,14 +134,155 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
     assert "not protected in TM-1's sense" in unprivileged
 
 
-def test_an_acceptance_under_the_superseded_record_is_refused() -> None:
+@pytest.mark.parametrize(
+    ("version", "digest"),
+    [
+        ("1", "d3c5890dca59fb5f0147da6f98d793af1d813c2f935044c9499198c0f346aa95"),
+        ("2", "fdbdf5c7d97ba0b435b6c2d2b22ff4ae246846ba2cc5a64410bd940f7445b59a"),
+        ("3", "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d"),
+        # Version 4 before Codex R1: no ACL rule for the root or a set directory.
+        ("4", "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c"),
+        # Version 4 as pinned until 2026-12-04: it said no observer or judge covers a
+        # set directory or file, which the evidence set observer made untrue.
+        ("4", VERSION_4_SHA256),
+        # Neither the label nor the digest alone is enough.
+        ("5", VERSION_4_SHA256),
+        ("4", "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"),
+    ],
+)
+def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
     evidence = accept()
     document = json.loads(evidence.acceptance)
     document.update(
-        trust_model_version="rp11-mount-residual-trust-model/1",
-        trust_model_sha256="d3c5890dca59fb5f0147da6f98d793af1d813c2f935044c9499198c0f346aa95",
+        trust_model_version=f"rp11-mount-residual-trust-model/{version}",
+        trust_model_sha256=digest,
     )
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
+
+
+def test_the_pin_is_version_5() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/5"
+    assert R.TRUST_MODEL_SHA256 == (
+        "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
+    )
+    for superseded in (
+        "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
+        "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
+        VERSION_4_SHA256,
+    ):
+        assert R.TRUST_MODEL_SHA256 != superseded
+
+
+#: SHA-256 of each text as it stood in version 3, whose file was
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 and 5. A change to any
+#: is a decision, not a side effect.
+AS_IN_VERSION_3 = {
+    "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
+    "TM-2": "58d5a941b967d0b26e3a211b24d179507752a2336ab1278fd1804de1b1f1206c",
+    "TM-3": "73a35f7af520f0f0bcf5b005a6e7ba9d9afda218416cda14c965d87fa7034e03",
+    "TM-4": "acf8435adc1d957469f835622fc5222dd1c3e97c8978b399e3ce01d074083b9b",
+    "TM-5": "199cfdfb52ab1b5fd7611e33097599e89a3e3c330b902303fc631c80097b481d",
+    "TM-6": "b808a5b70c61e5f0a28057dd9b3b61170e9ff8643fad0ff29edd5d476235a310",
+    "TM-7": "e2bd7dd6e47c87e1be6038d85220385c00b5dfa497e95530905922e446d44214",
+    "§4": "d69ef108a284ef2d8c6a8c8ef04c602dac1b40fde37cf8c82dfcfea611aab068",
+    "§5": "6e21f6e5324e87a707aa2fb9b2951c397f97c43efeb970cb973e7b5fa5facff3",
+}
+
+
+def section(number: int) -> str:
+    text = RECORD.read_text(encoding="utf-8")
+    return text.split(f"\n## {number}. ", 1)[1].split(f"\n## {number + 1}. ", 1)[0]
+
+
+def test_tm_1_to_tm_7_the_accepted_limitations_and_the_exclusions_are_unchanged() -> None:
+    text = RECORD.read_text(encoding="utf-8")
+    found = {
+        f"TM-{n}": re.search(
+            rf"^\*\*TM-{n},.*?(?=^\*\*TM-\d+,|^## )", text, re.MULTILINE | re.DOTALL
+        ).group(0)
+        for n in range(1, 8)
+    }
+    found.update({"§4": section(4), "§5": section(5)})
+    assert {name: sha(part.encode()) for name, part in found.items()} == AS_IN_VERSION_3
+
+
+def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -> None:
+    stated = " ".join(section(2).split())
+    for earlier in ("the checkout parent and its chain", "the approval keeper and the bundle root"):
+        assert earlier in stated
+    assert (
+        "at the activation evidence root `/var/lib/fb-rp11-activation-evidence` and its chain, "
+        "and of every evidence set below that root, that is each set directory and each of its "
+        "files (TM-8)"
+    ) in stated
+    assert "no identity outside the trusted set can change those bytes, ownership or names" in stated
+    assert "Each of these is a **protected object**." in stated
+    # Selected, never stated as seen.
+    assert "**The evidence objects are selected, not observed.** None is provisioned." in stated
+    assert "**no finding, acceptance or limitation of §4 covers them**" in stated
+    # Version 5: what is observed is stated as it is, and no more.
+    assert "**it observes no set directory and no set file**" not in stated
+    for phrase in (
+        "Two read-only observers of them exist, inert and unwired.",
+        "The evidence set observer reads, for **one** set that a caller selects by "
+        "activation and attempt, the metadata of that set directory and of each file in it",
+        "whether a POSIX access or default ACL is present, and for files the link count "
+        "and size), the names listed in the set directory and the mount table.",
+        "**It reads no file content, looks up no other set and has observed no real host.**",
+        "nothing shows when or how a set was written, who wrote it, that it is unchanged "
+        "or retained, or that any confirmation covers it",
+    ):
+        assert phrase in stated, phrase
+    assert set(M.SUBJECTS) == {
+        P.SELECTED_CHECKOUT_PARENT.parent, P.CANDIDATE_LAYOUT.keeper,
+        P.CANDIDATE_LAYOUT.bundle_root,
+    }
+
+
+@pytest.mark.parametrize(
+    ("version", "digest"),
+    [
+        ("3", "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d"),
+        ("4", VERSION_4_SHA256),
+    ],
+)
+def test_a_superseded_acceptance_stops_the_issuance_judgement_too(version, digest) -> None:
+    evidence = accept()
+    document = json.loads(evidence.acceptance)
+    document.update(
+        trust_model_version=f"rp11-mount-residual-trust-model/{version}",
+        trust_model_sha256=digest,
+    )
+    old = restated(evidence, canonical(document))
+    assert P.publication_problems(issue(mount_residual=old), now=NOW) == (
+        "mount-residual-trust-model", "mount-residual-host-unattested",
+    )
+
+
+def test_version_5_states_only_the_observers_that_exist() -> None:
+    """The record says nothing of host observation, content, history, authorship,
+    retention, confirmation or other sets, and still lists none as covered."""
+    text = " ".join(RECORD.read_text(encoding="utf-8").split())
+    for phrase in (
+        "Version 5 follows the inert evidence set observer",
+        "changes only the sentences of §2 and TM-8 that state what is observed or judged",
+        "TM-1 to TM-7, the table and blind spots of §4, §5 and §6 are byte-identical to "
+        "version 4",
+        "no host observation, no evidence content, no history, authorship, retention or "
+        "confirmation of any set, no other set, no residual evidence and no gate",
+        "The pin changes and the pinned version 4 is refused.",
+        "**This states assumptions, not observations.** No host was read to write it.",
+    ):
+        assert phrase in text, phrase
+    # The sentences version 4 could not keep true.
+    for stale in (
+        "it observes no set directory and no set file",
+        "nothing observes or judges any of these on a set object",
+        "none of these objects is provisioned or observed",
+    ):
+        assert stale not in text, stale
+    assert "**neither has observed a real host**" in text
+    assert "none has been observed on a real host" in text
 
 
 def test_today_the_collector_states_only_accepted_limitations() -> None:
@@ -340,7 +483,7 @@ def _edit(**changes):
 @pytest.mark.parametrize(
     ("edit", "expected"),
     [
-        (_edit(trust_model_version="rp11-mount-residual-trust-model/3"),
+        (_edit(trust_model_version="rp11-mount-residual-trust-model/4"),
          "mount-residual-trust-model"),
         (_edit(trust_model_sha256="0" * 64), "mount-residual-trust-model"),
         (lambda d: d.pop("trust_model_sha256"), "mount-residual-acceptance"),
@@ -436,7 +579,7 @@ def test_the_module_is_pure_and_only_unwired_modules_import_it() -> None:
     policy = ROOT / "tools/rp11_issuance_policy.py"
     collector = ROOT / "tools/rp11_mount_residual.py"
     # The one other importer, the unwired attestation contract, is itself imported
-    # by nothing (its own tests hold that).
+    # only by the activation marker, which nothing imports (their tests hold that).
     contract = ROOT / "tools/rp11_host_attestation_contract.py"
     permitted = (MODULE, policy, collector, contract)
     for relative in ("infra", "tools", "application", "adapters", "domain", "ext"):

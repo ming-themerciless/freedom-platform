@@ -1,0 +1,1814 @@
+"""The selected evidence set observer and its judgement.
+
+Synthetic trees under ``tmp_path`` and invented facts only. An autouse fixture
+points the module's mount table at an absent path, and the table is read before
+anything is opened, so no test can reach the real table or the selected
+``/var/lib/fb-rp11-activation-evidence`` unless it first selects a temporary
+tree. ACL presence is injected, except where a real ACL attribute is set on a
+temporary object. **No file is evidence, approval or grant.**"""
+
+from __future__ import annotations
+
+import ast
+import builtins
+import dataclasses
+import hashlib
+import inspect
+import io
+import mmap
+import os
+import socket
+import stat
+import struct
+from pathlib import Path
+
+import pytest
+
+from tools import rp11_evidence_root as E
+from tools import rp11_evidence_set as H
+from tools import rp11_issuance_observer as O
+from tools import rp11_issuance_policy as P
+from tools import rp11_marker_storage_policy as S
+from tools import rp11_residual_acceptance as R
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "tools/rp11_evidence_set.py"
+SELECTED = "/var/lib/fb-rp11-activation-evidence"
+ACTIVATION = "rp11-act-20261204T120000Z-0123abcd"
+ATTEMPT = "0123456789abcdef0123456789abcdef"
+OTHER_ATTEMPT = "f" * 32
+SET_NAME = f"{ACTIVATION}.{ATTEMPT}"
+SET_PATH = f"{SELECTED}/{SET_NAME}"
+IDS = dict(activation_id=ACTIVATION, attempt_id=ATTEMPT)
+CHAIN = ("/", "/var", "/var/lib", SELECTED)
+NAMES = tuple(sorted((
+    "candidate.json", "marker.json", "activation-facts.json", "pre-issue-attestation.json",
+    *(f"evidence-tm-{n}.bin" for n in range(1, 9)),
+    "mount-table.json", "mount-snapshot.json", "mount-acceptance.json", "core-manifest.json",
+    "owner-approval.json",
+)))
+BLOCKERS = (
+    "evidence-root-mount-residual-unevidenced",
+    "evidence-set-write-once-history-unproven",
+    "evidence-set-authorship-unauthenticated",
+    "evidence-set-content-unverified",
+    "evidence-set-retention-unproven",
+    "evidence-set-confirmation-uncovered",
+    "evidence-other-sets-unobserved",
+    "mount-residual-host-unattested",
+)
+UNOBSERVED = "evidence-set-objects-unobserved"
+DEV = 0x801
+OTHER_DEV = 0x802
+#: An old instant, so that any later change moves a modification time.
+PAST = 1_000_000_000_000_000_000
+CONTENT = b"synthetic secret content, never to be read\n"
+
+
+@pytest.fixture(autouse=True)
+def no_descriptor_is_left():
+    before = len(os.listdir("/proc/self/fd"))
+    yield
+    assert len(os.listdir("/proc/self/fd")) == before
+
+
+@pytest.fixture(autouse=True)
+def no_real_table(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(H, "MOUNT_TABLE", str(tmp_path / "no-mount-table"))
+
+
+# --- invented facts at the selected paths ----------------------------------------------
+
+
+def directory(path: str, **changes) -> P.DirectoryFacts:
+    protected = path in (SELECTED, SET_PATH)
+    values = dict(
+        path=path, mode=stat.S_IFDIR | (0o700 if protected else 0o755), uid=0, gid=0,
+        dev=DEV, ino=100 + (*CHAIN, SET_PATH).index(path), posix_acl=False,
+    )
+    return P.DirectoryFacts(**{**values, **changes})
+
+
+def entry(name: str, **changes) -> H.SetEntryFacts:
+    values = dict(
+        name=name, mode=stat.S_IFREG | 0o400, uid=0, gid=0, dev=DEV,
+        ino=200 + NAMES.index(name) if name in NAMES else 900, nlink=1, size=1,
+        posix_acl=False,
+    )
+    return H.SetEntryFacts(**{**values, **changes})
+
+
+def mount(mount_id: int = 25, parent_id: int = 1, point: str = "/", **changes) -> P.MountFacts:
+    values = dict(
+        mount_id=mount_id, parent_id=parent_id, dev=DEV, root="/", point=point,
+        options=("rw",), optional=(), fs_type="ext4", source="/dev/synthetic",
+        super_options=("rw",),
+    )
+    return P.MountFacts(**{**values, **changes})
+
+
+def facts(
+    *extra: P.MountFacts, chain: dict | None = None, own: dict | None = None,
+    files: dict | None = None,
+) -> H.EvidenceSetFacts:
+    chain, files = chain or {}, files or {}
+    return H.EvidenceSetFacts(
+        root=P.HostFacts(
+            directories=tuple(directory(path, **chain.get(path, {})) for path in CHAIN),
+            mounts=(mount(), *extra), parent_entries=None,
+        ),
+        directory=directory(SET_PATH, **(own or {})),
+        entries=tuple(entry(name, **files.get(name, {})) for name in NAMES),
+    )
+
+
+def judged(found) -> tuple[str, ...]:
+    return H.evidence_set_problems(found, **IDS)
+
+
+def problems(found) -> tuple[str, ...]:
+    """Everything before the retained blockers, which must end every failure."""
+    result = judged(found)
+    tail = (UNOBSERVED, *BLOCKERS)
+    assert result[-len(tail):] == tail and len(result) > len(tail)
+    return result[:-len(tail)]
+
+
+def refusal(code: str) -> tuple[str, ...]:
+    return (code, UNOBSERVED, *BLOCKERS)
+
+
+# --- the selection and the blockers ----------------------------------------------------
+
+
+def test_the_selected_values_are_the_policys() -> None:
+    assert S.EVIDENCE_ROOT == H.EVIDENCE_ROOT == SELECTED
+    assert H.MOUNT_TABLE != SELECTED and H.SET_FILES is S.SET_FILES
+    assert tuple(sorted(S.SET_FILES)) == NAMES == H._NAMES and len(NAMES) == 17
+    assert all(cap > 0 for cap in S.SET_FILES.values())
+    assert S.set_name(ACTIVATION, ATTEMPT) == SET_NAME and H.set_name is S.set_name
+    assert (S.OWNER_UID, S.OWNER_GID) == (0, 0)
+    assert (S.EVIDENCE_DIRECTORY_MODE, S.EVIDENCE_FILE_MODE) == (0o700, 0o400)
+
+
+def test_the_fixed_mount_table_is_the_processes_own() -> None:
+    """Read from the source: the autouse fixture replaces the attribute."""
+    assert 'MOUNT_TABLE = "/proc/self/mountinfo"\n' in MODULE.read_text(encoding="utf-8")
+
+
+def test_clean_facts_leave_exactly_the_blockers() -> None:
+    assert H.BLOCKERS == BLOCKERS and H.SET_UNOBSERVED == UNOBSERVED
+    assert judged(facts()) == BLOCKERS
+    assert BLOCKERS and UNOBSERVED not in BLOCKERS
+    assert P.HOST_UNATTESTED[0] in BLOCKERS
+
+
+def test_the_transition_replaces_one_root_blocker_and_keeps_the_rest() -> None:
+    assert UNOBSERVED in E.BLOCKERS
+    assert set(E.BLOCKERS) - {UNOBSERVED} <= set(BLOCKERS)
+    # The root-only path is not relaxed: the same clean root facts, judged alone.
+    assert E.evidence_root_problems(facts().root) == E.BLOCKERS == (
+        "evidence-root-mount-residual-unevidenced", UNOBSERVED,
+        "mount-residual-host-unattested",
+    )
+
+
+def test_no_argument_selects_a_path_or_removes_a_blocker() -> None:
+    observer = inspect.signature(H.observe_evidence_set).parameters
+    assert list(observer) == ["activation_id", "attempt_id"]
+    judge = inspect.signature(H.evidence_set_problems).parameters
+    assert list(judge) == ["facts", "activation_id", "attempt_id"]
+    for parameter in (*observer.values(), *list(judge.values())[1:]):
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    for parameter in (*observer.values(), *judge.values()):
+        assert parameter.default is inspect.Parameter.empty
+    for cls in (H.SetEntryFacts, H.EvidenceSetFacts):
+        for field in dataclasses.fields(cls):
+            assert field.default is dataclasses.MISSING
+    assert not {"sha256", "raw", "content", "data"} & {
+        f.name for f in dataclasses.fields(H.SetEntryFacts)
+    }
+
+
+# --- the identifiers -------------------------------------------------------------------
+
+
+class Text(str):
+    pass
+
+
+BAD_IDS = [
+    ("activation_id", value) for value in (
+        None, "", "rp11-act", f"../{ACTIVATION}", f"{ACTIVATION}/x", f"{ACTIVATION}\n",
+        f"{ACTIVATION}\0", ACTIVATION.upper(), f"{ACTIVATION}.{ATTEMPT}", "a" * 1_000_000,
+        Text(ACTIVATION), ACTIVATION.encode(),
+    )
+] + [
+    ("attempt_id", value) for value in (
+        None, "", "..", ATTEMPT[:-1], f"{ATTEMPT}0", ATTEMPT.upper(), f"{ATTEMPT}/..",
+        f"{ATTEMPT}\n", "*" * 32, "0" * 1_000_000, Text(ATTEMPT), 0,
+    )
+]
+
+
+@pytest.mark.parametrize(("field", "value"), BAD_IDS)
+def test_an_inexact_identifier_is_refused_by_both(field, value, monkeypatch) -> None:
+    ids = {**IDS, field: value}
+    assert H.evidence_set_problems(facts(), **ids) == refusal("evidence-set-request")
+    for name in ("_read_mount_table", "_walk"):
+        monkeypatch.setattr(H, name, lambda *a: pytest.fail("read"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        H.observe_evidence_set(**ids)
+    assert (caught.value.reason, caught.value.subject) == ("request", "request")
+
+
+@pytest.mark.parametrize("field", ["activation_id", "attempt_id"])
+def test_facts_of_another_set_are_not_the_selected_one(field) -> None:
+    other = {"activation_id": ACTIVATION[:-1] + "e", "attempt_id": OTHER_ATTEMPT}
+    ids = {**IDS, field: other[field]}
+    assert H.evidence_set_problems(facts(), **ids) == refusal("evidence-set-facts-not-selected")
+
+
+# --- malformed facts -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        None,
+        object(),
+        facts().root,
+        dataclasses.replace(facts(), root=None),
+        dataclasses.replace(facts(), directory=None),
+        dataclasses.replace(facts(), directory=entry("marker.json")),
+        dataclasses.replace(facts(), entries=None),
+        dataclasses.replace(facts(), entries=list(facts().entries)),
+        dataclasses.replace(facts(), entries=(None, *facts().entries[1:])),
+        dataclasses.replace(facts(), entries=(directory(SET_PATH), *facts().entries[1:])),
+        dataclasses.replace(
+            facts(), directory=dataclasses.replace(directory(SET_PATH), path=None)
+        ),
+        dataclasses.replace(
+            facts(), directory=dataclasses.replace(directory(SET_PATH), path=Text(SET_PATH))
+        ),
+    ],
+)
+def test_malformed_facts_are_refused_whole(found) -> None:
+    assert judged(found) == refusal("evidence-set-facts-malformed")
+
+
+@pytest.mark.parametrize("field", ["mode", "uid", "gid", "dev", "ino"])
+@pytest.mark.parametrize("value", [None, -1, False, 0.0, "0"])
+def test_an_inexact_directory_field_is_refused(field, value) -> None:
+    assert judged(facts(own={field: value})) == refusal("evidence-set-facts-malformed")
+
+
+@pytest.mark.parametrize("field", ["mode", "uid", "gid", "dev", "ino", "nlink", "size"])
+@pytest.mark.parametrize("value", [None, -1, True, 1.0, "1"])
+def test_an_inexact_entry_field_is_refused(field, value) -> None:
+    found = facts(files={"marker.json": {field: value}})
+    assert judged(found) == refusal("evidence-set-facts-malformed")
+
+
+@pytest.mark.parametrize("name", [None, b"marker.json", Text("marker.json")])
+def test_an_inexact_entry_name_is_refused(name) -> None:
+    found = list(facts().entries)
+    found[NAMES.index("marker.json")] = dataclasses.replace(entry("marker.json"), name=name)
+    assert judged(dataclasses.replace(facts(), entries=tuple(found))) == (
+        refusal("evidence-set-facts-malformed")
+    )
+
+
+def listed(*entries) -> H.EvidenceSetFacts:
+    return dataclasses.replace(facts(), entries=entries)
+
+
+NOT_LISTING = refusal("evidence-set-facts-not-listing")
+
+
+@pytest.mark.parametrize("index", range(len(NAMES)))
+def test_a_missing_or_repeated_entry_fact_is_refused(index) -> None:
+    found = facts().entries
+    assert judged(listed(*found[:index], *found[index + 1:])) == NOT_LISTING
+    assert judged(listed(*found, found[index])) == NOT_LISTING
+    # The right count with one name twice.
+    repeated = list(found)
+    repeated[index] = found[index - 1]
+    assert judged(listed(*repeated)) == NOT_LISTING
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "synthetic-secret-name", ".marker.json", "marker.json.tmp", "MARKER.JSON",
+        "marker.json ", "../marker.json", "evidence-tm-9.bin", "",
+    ],
+)
+def test_an_unknown_name_is_refused_and_not_echoed(name) -> None:
+    found = facts().entries
+    for entries in ((entry(name), *found[1:]), (*found, entry(name))):
+        result = judged(listed(*entries))
+        assert result == NOT_LISTING
+        assert not name or not [code for code in result if name in code]
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        tuple(reversed(range(17))),
+        (1, 0, *range(2, 17)),
+        (*range(1, 17), 0),
+        (*range(15), 16, 15),
+    ],
+)
+def test_a_reordered_listing_is_refused(order) -> None:
+    found = facts().entries
+    assert judged(listed(*(found[i] for i in order))) == NOT_LISTING
+
+
+@pytest.mark.parametrize("entries", [(), facts().entries * 10_000, (None,) * 100_000])
+def test_a_wrong_count_is_refused_before_any_element_is_examined(entries, monkeypatch) -> None:
+    monkeypatch.setattr(H, "_object_problems", lambda *a: pytest.fail("judged"))
+    assert judged(listed(*entries)) == NOT_LISTING
+
+
+@pytest.mark.parametrize(
+    "path", ["/synthetic-secret-name", SELECTED, f"{SET_PATH}/x", f"{SELECTED}/{ACTIVATION}",
+             f"{SET_PATH}.tmp", f"{SELECTED}/.{SET_NAME}", f"/tmp/{SET_NAME}"]
+)
+def test_a_directory_fact_elsewhere_is_refused_and_not_echoed(path) -> None:
+    moved = dataclasses.replace(directory(SET_PATH), path=path)
+    found = dataclasses.replace(facts(), directory=moved)
+    assert judged(found) == refusal("evidence-set-facts-not-selected")
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"parent_entries": ()}, "evidence-root-facts-malformed"),
+        ({"directories": None}, "evidence-root-facts-malformed"),
+        ({"directories": ()}, "evidence-root-facts-not-chain"),
+        ({"directories": facts().root.directories[::-1]}, "evidence-root-facts-not-chain"),
+        (
+            {"directories": (*facts().root.directories, directory(SET_PATH))},
+            "evidence-root-facts-not-chain",
+        ),
+    ],
+)
+def test_unjudgeable_root_facts_leave_the_set_unjudged(change, code, monkeypatch) -> None:
+    monkeypatch.setattr(H, "_object_problems", lambda *a: pytest.fail("judged"))
+    found = facts(own={"uid": 1000})
+    found = dataclasses.replace(found, root=dataclasses.replace(found.root, **change))
+    assert judged(found) == refusal(code)
+
+
+def test_an_oversize_table_is_refused_before_any_judgement(monkeypatch) -> None:
+    monkeypatch.setattr(H, "evidence_root_problems", lambda *a: pytest.fail("judged"))
+    mounts = (mount(),) * (S.MAX_TABLE_MOUNTS + 1)
+    found = dataclasses.replace(
+        facts(), root=dataclasses.replace(facts().root, mounts=mounts)
+    )
+    assert judged(found) == refusal("evidence-set-facts-unbounded")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"root": "/" + "a" * O.MOUNT_TABLE_LIMIT},
+        {"point": "/a" * O.MOUNT_TABLE_LIMIT},
+        {"fs_type": "a" * O.MOUNT_TABLE_LIMIT},
+        {"source": "a" * O.MOUNT_TABLE_LIMIT},
+        {"options": ("rw",) * O.MOUNT_TABLE_LIMIT},
+        {"optional": ("",) * (O.MOUNT_TABLE_LIMIT + 1)},
+        {"super_options": ("a" * O.MOUNT_TABLE_LIMIT,)},
+    ],
+    ids=["root", "point", "fs-type", "source", "options", "optional", "super-options"],
+)
+def test_oversize_mount_text_is_refused_before_any_judgement(changes, monkeypatch) -> None:
+    monkeypatch.setattr(H, "evidence_root_problems", lambda *a: pytest.fail("judged"))
+    found = facts(mount(26, 25, **{"point": "/mnt", **changes}))
+    assert judged(found) == refusal("evidence-set-facts-unbounded")
+
+
+def test_mount_text_spread_over_many_mounts_is_bounded_in_total() -> None:
+    each = O.MOUNT_TABLE_LIMIT // 100
+    extra = tuple(mount(26 + n, 25, f"/mnt/{n}", source="a" * each) for n in range(101))
+    assert judged(facts(*extra)) == refusal("evidence-set-facts-unbounded")
+
+
+def test_a_table_at_the_cap_is_judged() -> None:
+    extra = tuple(
+        mount(1_000 + n, 25, f"/mnt/{n}", dev=OTHER_DEV, root=f"/{n}", source="/dev/other")
+        for n in range(S.MAX_TABLE_MOUNTS - 1)
+    )
+    assert judged(facts(*extra)) == BLOCKERS
+
+
+@pytest.mark.parametrize(
+    ("mounts", "code"),
+    [(None, "mounts-unobserved"), ([mount()], "mounts-malformed"), ((), "mounts-incomplete")],
+)
+def test_an_absent_table_is_a_problem(mounts, code) -> None:
+    found = dataclasses.replace(facts(), root=dataclasses.replace(facts().root, mounts=mounts))
+    assert problems(found) == (code,)
+
+
+# --- the judgement ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("changes", "codes"),
+    [
+        ({"uid": 1000}, ["owner"]),
+        ({"gid": 1000}, ["owner"]),
+        ({"mode": stat.S_IFDIR | 0o755}, ["mode"]),
+        ({"mode": stat.S_IFDIR | 0o750}, ["mode"]),
+        ({"mode": stat.S_IFDIR | 0o500}, ["mode"]),
+        ({"mode": stat.S_IFDIR | 0o1700}, ["mode"]),
+        ({"mode": stat.S_IFDIR | 0o2700}, ["mode"]),
+        ({"mode": stat.S_IFDIR | 0o4700}, ["mode"]),
+        ({"mode": stat.S_IFLNK | 0o700}, ["type"]),
+        ({"mode": stat.S_IFREG | 0o700}, ["type"]),
+        ({"posix_acl": True}, ["acl"]),
+        ({"posix_acl": None}, ["acl"]),
+        ({"posix_acl": 0}, ["acl"]),
+        ({"ino": 103}, ["alias"]),  # the root
+        ({"ino": 100}, ["alias"]),  # "/"
+    ],
+)
+def test_the_set_directory_must_be_exactly_root_root_0700_without_acl(changes, codes) -> None:
+    assert problems(facts(own=changes)) == tuple(f"evidence-set-directory-{c}" for c in codes)
+
+
+def test_a_set_directory_on_another_device_is_a_problem() -> None:
+    found = problems(facts(own={"dev": OTHER_DEV}))
+    assert found[0] == "evidence-set-directory-device"
+    assert set(found[1:]) == {f"evidence-set-file-device:{name}" for name in NAMES}
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"uid": 1000}, "owner"),
+        ({"gid": 1000}, "owner"),
+        ({"mode": stat.S_IFREG | 0o600}, "mode"),
+        ({"mode": stat.S_IFREG | 0o440}, "mode"),
+        ({"mode": stat.S_IFREG | 0o444}, "mode"),
+        ({"mode": stat.S_IFREG}, "mode"),
+        ({"mode": stat.S_IFREG | 0o4400}, "mode"),
+        ({"mode": stat.S_IFREG | 0o2400}, "mode"),
+        ({"mode": stat.S_IFREG | 0o1400}, "mode"),
+        ({"mode": stat.S_IFLNK | 0o400}, "type"),
+        ({"mode": stat.S_IFDIR | 0o400}, "type"),
+        ({"mode": stat.S_IFIFO | 0o400}, "type"),
+        ({"mode": stat.S_IFSOCK | 0o400}, "type"),
+        ({"mode": stat.S_IFCHR | 0o400}, "type"),
+        ({"mode": stat.S_IFBLK | 0o400}, "type"),
+        ({"nlink": 0}, "links"),
+        ({"nlink": 2}, "links"),
+        ({"size": 0}, "size"),
+        ({"posix_acl": True}, "acl"),
+        ({"posix_acl": None}, "acl"),
+        ({"posix_acl": 0}, "acl"),
+        ({"dev": OTHER_DEV}, "device"),
+        ({"ino": 104}, "alias"),  # the set directory
+        ({"ino": 103}, "alias"),  # the root
+    ],
+)
+def test_each_file_must_be_exactly_as_selected(name, changes, code) -> None:
+    assert problems(facts(files={name: changes})) == (f"evidence-set-file-{code}:{name}",)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_size_bounds_are_each_files_own_cap(name) -> None:
+    cap = S.SET_FILES[name]
+    for size in (1, cap):
+        assert judged(facts(files={name: {"size": size}})) == BLOCKERS
+    for size in (cap + 1, 1 << 80):
+        assert problems(facts(files={name: {"size": size}})) == (
+            f"evidence-set-file-size:{name}",
+        )
+
+
+@pytest.mark.parametrize("first", NAMES[:-1])
+def test_one_inode_under_two_expected_names_is_an_alias(first) -> None:
+    second = NAMES[NAMES.index(first) + 1]
+    found = facts(files={second: {"ino": 200 + NAMES.index(first)}})
+    assert problems(found) == (f"evidence-set-file-alias:{second}",)
+
+
+def test_every_problem_is_reported_and_none_replaces_a_blocker() -> None:
+    found = facts(
+        chain={SELECTED: {"mode": stat.S_IFDIR | 0o755}}, own={"uid": 1000},
+        files={"marker.json": {"nlink": 2, "posix_acl": True}},
+    )
+    assert problems(found) == (
+        f"mode:{SELECTED}", "evidence-set-directory-owner",
+        "evidence-set-file-acl:marker.json", "evidence-set-file-links:marker.json",
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"uid": 1000}, "owner"), ({"gid": 1}, "owner"), ({"posix_acl": True}, "acl"),
+        ({"mode": stat.S_IFDIR | 0o711}, "mode"),
+    ],
+)
+def test_the_root_judgement_is_applied_unchanged(changes, code) -> None:
+    assert problems(facts(chain={SELECTED: changes})) == (f"{code}:{SELECTED}",)
+
+
+@pytest.mark.parametrize("point", [SET_PATH, f"{SET_PATH}/marker.json", f"{SELECTED}/other"])
+def test_any_mount_at_or_inside_the_root_is_refused(point) -> None:
+    parent = mount(26, 25, point, root="/elsewhere", source="/dev/synthetic")
+    assert f"mount:{point}" in problems(facts(parent))
+
+
+def test_a_second_path_to_the_set_is_refused() -> None:
+    assert "mount-alias:/mnt" in problems(facts(mount(26, 25, "/mnt", root=SET_PATH)))
+
+
+# --- observation of synthetic trees ----------------------------------------------------
+
+
+def table_for(path: Path) -> str:
+    """A synthetic table whose devices are the ones the tree really has."""
+    lines: list[str] = []
+    ids: dict[str, int] = {}
+    above = None
+    for step in P._chain(str(path)):
+        dev = os.lstat(step).st_dev
+        if dev != above:
+            parent = 1 if above is None else list(ids.values())[-1]
+            ids[step] = 25 + len(ids)
+            lines.append(
+                f"{ids[step]} {parent} {os.major(dev)}:{os.minor(dev)} / {step} rw "
+                f"- ext4 /dev/synthetic{len(ids)} rw\n"
+            )
+        above = dev
+    return "".join(lines)
+
+
+@dataclasses.dataclass
+class World:
+    above: Path
+    root: Path
+    directory: Path
+    table: Path
+
+    def observe(self, **ids) -> H.EvidenceSetFacts:
+        return H.observe_evidence_set(**{**IDS, **ids})
+
+
+def seal(path: Path, mode: int = 0o400) -> None:
+    os.chmod(path, mode)
+    os.utime(path, ns=(PAST, PAST), follow_symlinks=False)
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch, no_real_table) -> World:
+    above = tmp_path / "above"
+    root = above / "evidence"
+    made = World(above=above, root=root, directory=root / SET_NAME, table=tmp_path / "mountinfo")
+    for path in (above, root, made.directory):
+        path.mkdir()
+    for name in NAMES:
+        (made.directory / name).write_bytes(CONTENT)
+        seal(made.directory / name)
+    made.table.write_text(table_for(made.directory))
+    seal(made.directory, 0o700)
+    seal(root, 0o700)
+    seal(above, 0o755)
+    monkeypatch.setattr(H, "EVIDENCE_ROOT", str(root))
+    monkeypatch.setattr(E, "EVIDENCE_ROOT", str(root))
+    monkeypatch.setattr(H, "MOUNT_TABLE", str(made.table))
+    return made
+
+
+def accept_this_user(world: World, monkeypatch) -> None:
+    """For this test only, the selected owner is the test user and the temporary
+    tree's ancestors are accepted as they are. Nothing else is relaxed."""
+    info = os.lstat(world.directory)
+    chain = P._chain(str(world.root))
+    for module in (E, H):
+        monkeypatch.setattr(module, "OWNER_UID", info.st_uid)
+        monkeypatch.setattr(module, "OWNER_GID", info.st_gid)
+    monkeypatch.setattr(E, "ANCESTOR_UIDS", frozenset(os.lstat(p).st_uid for p in chain))
+    monkeypatch.setattr(E, "STICKY_ANCESTORS", frozenset(chain))
+
+
+def changed(world: World, name: str, mode: int = 0o700):
+    """Make the set directory writable to the unprivileged test user, then restore
+    its mode. The times and, for the observer, the change time stay moved."""
+
+    class Open:
+        def __enter__(self):
+            os.chmod(world.directory, 0o700)
+            return world.directory / name
+
+        def __exit__(self, *exc):
+            os.chmod(world.directory, mode)
+
+    return Open()
+
+
+def refused(world: World, reason: str, subject: str, **ids) -> O.ObservationRefused:
+    open_before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        world.observe(**ids)
+    assert (caught.value.reason, caught.value.subject) == (reason, subject)
+    assert str(world.root) not in str(caught.value) and ACTIVATION not in str(caught.value)
+    assert len(os.listdir("/proc/self/fd")) == open_before
+    return caught.value
+
+
+def test_without_a_selected_tree_nothing_is_opened(monkeypatch) -> None:
+    monkeypatch.setattr(H, "_walk", lambda *a: pytest.fail("walked"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        H.observe_evidence_set(**IDS)
+    assert (caught.value.reason, caught.value.subject) == ("missing", "mount-table")
+
+
+def test_the_facts_are_what_lstat_shows(world: World) -> None:
+    found = world.observe()
+    assert tuple(d.path for d in found.root.directories) == P._chain(str(world.root))
+    assert found.root.parent_entries is None
+    assert found.directory.path == str(world.directory)
+    for item in (*found.root.directories, found.directory):
+        info = os.lstat(item.path)
+        assert (item.mode, item.uid, item.gid, item.dev, item.ino, item.posix_acl) == (
+            info.st_mode, info.st_uid, info.st_gid, info.st_dev, info.st_ino, False
+        )
+    assert tuple(one.name for one in found.entries) == NAMES
+    for one in found.entries:
+        info = os.lstat(world.directory / one.name)
+        assert dataclasses.astuple(one)[1:] == (
+            info.st_mode, info.st_uid, info.st_gid, info.st_dev, info.st_ino, 1,
+            len(CONTENT), False,
+        )
+
+
+def test_an_observed_exact_set_leaves_only_the_blockers(world: World, monkeypatch) -> None:
+    accept_this_user(world, monkeypatch)
+    assert judged(world.observe()) == BLOCKERS
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="the tree would belong to root")
+def test_a_temporary_tree_is_judged_as_what_it_is(world: World) -> None:
+    found = problems(world.observe())
+    assert "evidence-set-directory-owner" in found
+    assert {f"evidence-set-file-owner:{name}" for name in NAMES} <= set(found)
+    assert not [p for p in found if "-mode" in p or "-size" in p or p.startswith(
+        "evidence-set-facts"
+    )]
+
+
+def test_the_kernels_listing_order_does_not_matter(world: World, monkeypatch) -> None:
+    expected = world.observe()
+    real = os.scandir
+
+    class Reversed:
+        def __init__(self, fd):
+            with real(fd) as entries:
+                self.items = sorted(entries, key=lambda e: e.name, reverse=True)
+
+        def __enter__(self):
+            return iter(self.items)
+
+        def __exit__(self, *exc):
+            return None
+
+    monkeypatch.setattr(os, "scandir", Reversed)
+    assert world.observe() == expected
+
+
+# --- no content ------------------------------------------------------------------------
+
+
+def test_no_set_file_content_is_read(world: World, monkeypatch) -> None:
+    descriptors: dict[int, str] = {}
+    reads: list[str] = []
+    real_open, real_read = os.open, os.read
+
+    def spy_open(name, flags, *args, **kwargs):
+        fd = real_open(name, flags, *args, **kwargs)
+        descriptors[fd] = str(name)
+        return fd
+
+    def spy_read(fd, size):
+        reads.append(descriptors[fd])
+        assert descriptors[fd] == str(world.table)
+        return real_read(fd, size)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("content access")
+
+    monkeypatch.setattr(os, "open", spy_open)
+    monkeypatch.setattr(os, "read", spy_read)
+    for name in (
+        "pread", "readv", "preadv", "sendfile", "copy_file_range", "splice", "fdopen",
+        "readlink", "getxattr", "listdir", "walk", "lseek",
+    ):
+        monkeypatch.setattr(os, name, forbidden)
+    monkeypatch.setattr(builtins, "open", forbidden)
+    monkeypatch.setattr(io, "open", forbidden)
+    monkeypatch.setattr(mmap, "mmap", forbidden)
+    monkeypatch.setattr(hashlib, "sha256", forbidden)
+    found = world.observe()
+    monkeypatch.undo()
+    assert reads and set(reads) == {str(world.table)}
+    assert set(NAMES) <= set(descriptors.values())
+    assert "synthetic secret content" not in repr(found)
+
+
+def test_every_open_is_read_only_no_follow_and_relative(world: World, monkeypatch) -> None:
+    calls: list[tuple[str, int, int | None]] = []
+    real = os.open
+
+    def spy(name, flags, *args, dir_fd=None):
+        calls.append((str(name), flags, dir_fd))
+        return real(name, flags, *args, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "open", spy)
+    world.observe()
+    for _name, flags, _dir_fd in calls:
+        assert flags & os.O_NOFOLLOW and flags & os.O_ACCMODE == os.O_RDONLY
+        assert not flags & (os.O_CREAT | os.O_TRUNC | os.O_APPEND)
+    files = [c for c in calls if c[0] in NAMES]
+    assert [c[0] for c in files] == list(NAMES)
+    assert len({c[2] for c in files}) == 1 and files[0][2] is not None
+    assert all(c[1] & os.O_NONBLOCK for c in files)
+    directories = [c for c in calls if c[1] & os.O_DIRECTORY]
+    assert len(directories) == len(P._chain(str(world.directory)))
+    for name, _flags, dir_fd in directories[1:]:
+        assert "/" not in name and dir_fd is not None
+
+
+def test_observing_changes_nothing(world: World) -> None:
+    paths = (
+        world.above, world.root, world.directory, world.table,
+        *(world.directory / name for name in NAMES),
+    )
+
+    def snapshot() -> list:
+        return [
+            (str(p), i.st_mode, i.st_size, i.st_nlink, i.st_mtime_ns, i.st_ctime_ns)
+            for p in paths for i in (os.lstat(p),)
+        ]
+
+    before = snapshot()
+    world.observe()
+    assert snapshot() == before
+
+
+def test_the_order_of_the_examinations(world: World, monkeypatch) -> None:
+    order: list[str] = []
+    for name in (
+        "_read_mount_table", "_walk", "_list_set", "_hold_entry", "_recheck_entry",
+        "_recheck_directories",
+    ):
+        real = getattr(H, name)
+
+        def spy(*args, real=real, name=name):
+            order.append(name)
+            return real(*args)
+
+        monkeypatch.setattr(H, name, spy)
+    world.observe()
+    assert order == [
+        "_read_mount_table", "_walk", "_walk", "_list_set", *["_hold_entry"] * 17,
+        "_list_set", *["_recheck_entry"] * 17, "_list_set", "_recheck_directories",
+        "_read_mount_table",
+    ]
+
+
+def test_another_set_is_never_looked_up(world: World, monkeypatch) -> None:
+    os.chmod(world.root, 0o700)
+    other = world.root / f"{ACTIVATION}.{OTHER_ATTEMPT}"
+    other.mkdir()
+    (other / "synthetic-other").write_bytes(b"x")
+    (world.root / ".staging-synthetic").mkdir()
+    listed_fds: list[int] = []
+    seen: list[str] = []
+    real_stat, real_scandir = os.stat, os.scandir
+
+    def spy_stat(name, *args, **kwargs):
+        seen.append(str(name))
+        return real_stat(name, *args, **kwargs)
+
+    def spy_scandir(fd):
+        listed_fds.append(os.fstat(fd).st_ino)
+        return real_scandir(fd)
+
+    monkeypatch.setattr(os, "stat", spy_stat)
+    monkeypatch.setattr(os, "scandir", spy_scandir)
+    found = world.observe()
+    monkeypatch.undo()
+    assert not [n for n in seen if OTHER_ATTEMPT in n or "synthetic" in n or "staging" in n]
+    assert set(listed_fds) == {os.lstat(world.directory).st_ino}
+    assert len(found.entries) == 17
+
+
+# --- the listing -----------------------------------------------------------------------
+
+
+def make(path: Path, kind: str, target: Path) -> None:
+    if kind == "file":
+        path.write_bytes(b"synthetic\n")
+    elif kind == "directory":
+        path.mkdir()
+    elif kind == "symlink":
+        path.symlink_to(target)
+    elif kind == "dangling":
+        path.symlink_to("/nonexistent/synthetic-target")
+    elif kind == "fifo":
+        os.mkfifo(path)
+    elif kind == "hardlink":
+        os.link(target, path)
+    else:  # socket; bound by a relative name, since a socket path is short
+        here = os.getcwd()
+        os.chdir(path.parent)
+        try:
+            with socket.socket(socket.AF_UNIX) as bound:
+                bound.bind(path.name)
+        finally:
+            os.chdir(here)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "synthetic-unknown-name", ".hidden-synthetic", ".candidate.json.swp",
+        "candidate.json.tmp", "Candidate.json", "candidate.json ", "evidence-tm-9.bin",
+        "staging",
+    ],
+)
+@pytest.mark.parametrize("kind", ["file", "directory", "symlink", "fifo", "hardlink"])
+def test_an_unknown_entry_is_refused_unexamined_and_unnamed(
+    world: World, monkeypatch, name, kind
+) -> None:
+    with changed(world, name) as path:
+        make(path, kind, world.directory / "marker.json")
+    seen: list[str] = []
+    for function in ("open", "stat"):
+        real = getattr(os, function)
+
+        def spy(target, *args, real=real, **kwargs):
+            seen.append(str(target))
+            return real(target, *args, **kwargs)
+
+        monkeypatch.setattr(os, function, spy)
+    error = refused_without_fd_count(world, "extra-entry", "evidence-set")
+    monkeypatch.undo()
+    assert name not in seen and name not in str(error) and name not in repr(error.args)
+    assert not [n for n in seen if n in NAMES]
+
+
+def refused_without_fd_count(world: World, reason: str, subject: str) -> O.ObservationRefused:
+    """For a test that spies on ``os``; the autouse fixture still counts."""
+    with pytest.raises(O.ObservationRefused) as caught:
+        world.observe()
+    assert (caught.value.reason, caught.value.subject) == (reason, subject)
+    return caught.value
+
+
+def test_a_huge_listing_stops_at_the_first_unknown_name(world: World, monkeypatch) -> None:
+    os.chmod(world.directory, 0o700)
+    for number in range(2_000):
+        (world.directory / f"unknown-{number}").touch()
+    consumed: list[str] = []
+    real = os.scandir
+
+    class Counted:
+        def __init__(self, fd):
+            self.inner = real(fd)
+
+        def __enter__(self):
+            def items():
+                for item in self.inner:
+                    consumed.append(item.name)
+                    yield item
+
+            return items()
+
+        def __exit__(self, *exc):
+            self.inner.close()
+
+    monkeypatch.setattr(os, "scandir", Counted)
+    refused_without_fd_count(world, "extra-entry", "evidence-set")
+    assert len(consumed) <= len(NAMES) + 1
+    assert sum(name not in NAMES for name in consumed) == 1
+
+
+def test_an_endless_repeating_listing_is_refused_at_the_first_repeat(
+    world: World, monkeypatch
+) -> None:
+    class Entry:
+        name = "marker.json"
+
+    class Endless:
+        def __init__(self, fd):
+            self.count = 0
+
+        def __enter__(self):
+            def items():
+                while True:
+                    self.count += 1
+                    assert self.count < 3
+                    yield Entry()
+
+            return items()
+
+        def __exit__(self, *exc):
+            return None
+
+    monkeypatch.setattr(os, "scandir", Endless)
+    refused_without_fd_count(world, "ambiguous", "evidence-set")
+
+
+@pytest.mark.parametrize("failure", ["open", "iterate"])
+def test_an_unlistable_set_is_inaccessible(world: World, monkeypatch, failure) -> None:
+    class Failing:
+        def __init__(self, fd):
+            if failure == "open":
+                raise OSError(5, "synthetic")
+
+        def __enter__(self):
+            def items():
+                raise OSError(5, "synthetic")
+                yield
+
+            return items()
+
+        def __exit__(self, *exc):
+            return None
+
+    monkeypatch.setattr(os, "scandir", Failing)
+    refused_without_fd_count(world, "inaccessible", "evidence-set")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_missing_file_is_refused_before_any_file_is_opened(
+    world: World, monkeypatch, name
+) -> None:
+    with changed(world, name) as path:
+        path.unlink()
+    monkeypatch.setattr(H, "_hold_entry", lambda *a: pytest.fail("opened"))
+    refused(world, "missing", "evidence-set-file")
+
+
+def test_an_empty_set_is_refused(world: World) -> None:
+    os.chmod(world.directory, 0o700)
+    for name in NAMES:
+        (world.directory / name).unlink()
+    refused(world, "missing", "evidence-set-file")
+
+
+# --- wrong objects ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        ("symlink", "symlink"), ("dangling", "symlink"), ("directory", "type"),
+        ("fifo", "type"), ("socket", "type"),
+    ],
+)
+@pytest.mark.parametrize(
+    "name", ["activation-facts.json", "marker.json", "pre-issue-attestation.json"]
+)
+def test_a_non_regular_expected_entry_is_refused_and_never_opened(
+    world: World, monkeypatch, kind, reason, name
+) -> None:
+    target = world.above.parent / "synthetic-target"
+    target.write_bytes(b"synthetic\n")
+    with changed(world, name) as path:
+        path.unlink()
+        make(path, kind, target)
+    opened: list[str] = []
+    real = os.open
+
+    def spy(target_name, *args, **kwargs):
+        opened.append(str(target_name))
+        return real(target_name, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", spy)
+    refused_without_fd_count(world, reason, "evidence-set-file")
+    assert name not in opened
+
+
+@pytest.mark.parametrize("kind", [stat.S_IFCHR, stat.S_IFBLK])
+def test_a_device_is_refused_and_never_opened(world: World, monkeypatch, kind) -> None:
+    """A device node needs privilege to make, so what ``lstat`` shows is invented."""
+    real = H._entry
+
+    def invented(dir_fd, name, subject):
+        info = real(dir_fd, name, subject)
+        if name != "marker.json":
+            return info
+        values = list(info)
+        values[0] = kind | 0o400
+        return os.stat_result(values)
+
+    opening = H._open
+
+    def never(dir_fd, name, *args):
+        assert name != "marker.json"
+        return opening(dir_fd, name, *args)
+
+    monkeypatch.setattr(H, "_entry", invented)
+    monkeypatch.setattr(H, "_open", never)
+    refused(world, "type", "evidence-set-file")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode 0 file")
+def test_a_file_that_cannot_be_opened_is_refused(world: World) -> None:
+    os.chmod(world.directory / "marker.json", 0)
+    refused(world, "inaccessible", "evidence-set-file")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode 0 directory")
+@pytest.mark.parametrize(
+    ("which", "subject"), [("directory", "evidence-set"), ("root", "evidence-root")]
+)
+def test_a_directory_that_cannot_be_opened_is_refused(world: World, which, subject) -> None:
+    path = getattr(world, which)
+    os.chmod(path, 0)
+    try:
+        refused(world, "inaccessible", subject)
+    finally:
+        os.chmod(path, 0o700)
+
+
+@pytest.mark.parametrize(
+    ("which", "subject"),
+    [("directory", "evidence-set"), ("root", "evidence-root"), ("above", "evidence-root")],
+)
+@pytest.mark.parametrize(
+    ("kind", "reason"), [("missing", "missing"), ("symlink", "symlink"), ("file", "type")]
+)
+def test_a_missing_linked_or_wrong_directory_is_refused(
+    world: World, which, subject, kind, reason
+) -> None:
+    path: Path = getattr(world, which)
+    parent = path.parent
+    os.chmod(parent, 0o700)
+    moved = parent / "moved-aside"
+    path.rename(moved)
+    if kind == "symlink":
+        path.symlink_to(moved)
+    elif kind == "file":
+        path.write_bytes(b"synthetic\n")
+    refused(world, reason, subject)
+
+
+@pytest.mark.parametrize(
+    "ids", [{"attempt_id": OTHER_ATTEMPT}, {"activation_id": ACTIVATION[:-1] + "e"}]
+)
+def test_only_the_exact_named_set_is_observed(world: World, ids) -> None:
+    refused(world, "missing", "evidence-set", **ids)
+
+
+# --- metadata is reported for the judgement --------------------------------------------
+
+
+@pytest.mark.parametrize("mode", [0o600, 0o440, 0o444, 0o4400])
+def test_a_wrong_file_mode_is_reported_and_refused(world: World, monkeypatch, mode) -> None:
+    accept_this_user(world, monkeypatch)
+    os.chmod(world.directory / "marker.json", mode)
+    assert problems(world.observe()) == ("evidence-set-file-mode:marker.json",)
+
+
+@pytest.mark.parametrize("which", ["directory", "root"])
+def test_a_wrong_directory_mode_is_reported_and_refused(
+    world: World, monkeypatch, which
+) -> None:
+    accept_this_user(world, monkeypatch)
+    path = getattr(world, which)
+    os.chmod(path, 0o750)
+    expected = "evidence-set-directory-mode" if which == "directory" else f"mode:{world.root}"
+    assert problems(world.observe()) == (expected,)
+
+
+@pytest.mark.parametrize("field", ["OWNER_UID", "OWNER_GID"])
+def test_a_wrong_owner_is_refused(world: World, monkeypatch, field) -> None:
+    accept_this_user(world, monkeypatch)
+    monkeypatch.setattr(H, field, getattr(H, field) + 1)
+    assert set(problems(world.observe())) == {
+        "evidence-set-directory-owner", *(f"evidence-set-file-owner:{n}" for n in NAMES),
+    }
+
+
+@pytest.mark.parametrize("name", ["candidate.json", "mount-snapshot.json", "owner-approval.json"])
+@pytest.mark.parametrize("over", [False, True])
+def test_sizes_are_judged_from_metadata_alone(world: World, monkeypatch, name, over) -> None:
+    """Sparse files: the largest cap is megabytes and nothing is read."""
+    accept_this_user(world, monkeypatch)
+    for size in ((S.SET_FILES[name] + 1,) if over else (1, S.SET_FILES[name])):
+        os.chmod(world.directory / name, 0o600)
+        os.truncate(world.directory / name, size)
+        seal(world.directory / name)
+        found = world.observe()
+        assert found.entries[NAMES.index(name)].size == size
+        if over:
+            assert problems(found) == (f"evidence-set-file-size:{name}",)
+        else:
+            assert judged(found) == BLOCKERS
+
+
+def test_an_empty_file_is_refused(world: World, monkeypatch) -> None:
+    accept_this_user(world, monkeypatch)
+    os.chmod(world.directory / "marker.json", 0o600)
+    os.truncate(world.directory / "marker.json", 0)
+    seal(world.directory / "marker.json")
+    assert problems(world.observe()) == ("evidence-set-file-size:marker.json",)
+
+
+def test_a_second_link_outside_the_set_is_refused(world: World, monkeypatch) -> None:
+    accept_this_user(world, monkeypatch)
+    os.link(world.directory / "marker.json", world.above.parent / "second-name")
+    assert problems(world.observe()) == ("evidence-set-file-links:marker.json",)
+
+
+def test_two_expected_names_of_one_inode_are_refused(world: World, monkeypatch) -> None:
+    accept_this_user(world, monkeypatch)
+    with changed(world, "marker.json") as path:
+        path.unlink()
+        os.link(world.directory / "candidate.json", path)
+    assert problems(world.observe()) == (
+        "evidence-set-file-links:candidate.json", "evidence-set-file-links:marker.json",
+        "evidence-set-file-alias:marker.json",
+    )
+
+
+# --- ACLs ------------------------------------------------------------------------------
+
+
+ACLS = ["system.posix_acl_access", "system.posix_acl_default"]
+
+
+def fake_xattrs(monkeypatch, target: Path, answer) -> None:
+    identity = (os.lstat(target).st_dev, os.lstat(target).st_ino)
+    real = os.listxattr
+
+    def listing(fd):
+        info = os.fstat(fd)
+        if (info.st_dev, info.st_ino) == identity:
+            return answer()
+        return real(fd)
+
+    monkeypatch.setattr(os, "listxattr", listing)
+
+
+def targets(world: World) -> dict[str, tuple[Path, str]]:
+    return {
+        "file": (world.directory / "marker.json", "evidence-set-file"),
+        "last-file": (world.directory / NAMES[-1], "evidence-set-file"),
+        "directory": (world.directory, "evidence-set"),
+        "root": (world.root, "evidence-root"),
+        "above": (world.above, "evidence-root"),
+    }
+
+
+EXPECTED_ACL = {
+    "file": "evidence-set-file-acl:marker.json",
+    "last-file": f"evidence-set-file-acl:{NAMES[-1]}",
+    "directory": "evidence-set-directory-acl",
+    "root": "acl:{root}",
+    "above": "acl:{above}",
+}
+
+
+@pytest.mark.parametrize("which", sorted(EXPECTED_ACL))
+@pytest.mark.parametrize("name", ACLS)
+def test_an_access_or_default_acl_is_refused(world: World, monkeypatch, which, name) -> None:
+    accept_this_user(world, monkeypatch)
+    fake_xattrs(monkeypatch, targets(world)[which][0], lambda: [name])
+    expected = EXPECTED_ACL[which].format(root=world.root, above=world.above)
+    assert problems(world.observe()) == (expected,)
+
+
+@pytest.mark.parametrize(
+    ("which", "name"),
+    [("file", ACLS[0]), ("directory", ACLS[0]), ("directory", ACLS[1])],
+)
+def test_a_real_acl_on_a_temporary_set_object_is_refused(
+    world: World, monkeypatch, which, name
+) -> None:
+    accept_this_user(world, monkeypatch)
+    undefined = 0xFFFFFFFF
+    user, mask = (4, 4) if which == "file" else (5, 5)
+    owner = 4 if which == "file" else 7
+    entries = ((0x01, owner, undefined), (0x02, user, os.getuid()), (0x04, 0, undefined),
+               (0x10, mask, undefined), (0x20, 0, undefined))
+    value = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *e) for e in entries)
+    try:
+        os.setxattr(targets(world)[which][0], name, value)
+    except OSError:
+        pytest.skip("this temporary filesystem accepts no POSIX ACL")
+    assert EXPECTED_ACL[which] in problems(world.observe())
+
+
+@pytest.mark.parametrize("which", sorted(EXPECTED_ACL))
+def test_unlistable_attributes_are_ambiguous_not_absent(
+    world: World, monkeypatch, which
+) -> None:
+    def fail():
+        raise OSError(95, "synthetic")
+
+    target, subject = targets(world)[which]
+    fake_xattrs(monkeypatch, target, fail)
+    refused(world, "ambiguous", subject)
+
+
+@pytest.mark.parametrize("which", sorted(EXPECTED_ACL))
+@pytest.mark.parametrize("appears", [True, False])
+def test_an_acl_that_changes_during_the_observation_is_refused(
+    world: World, monkeypatch, which, appears
+) -> None:
+    answers = iter([[], [ACLS[0]]] if appears else [[ACLS[0]], []])
+    target, subject = targets(world)[which]
+    fake_xattrs(monkeypatch, target, lambda: next(answers))
+    refused(world, "changed", subject)
+
+
+# --- changes and swaps -----------------------------------------------------------------
+
+
+def at(monkeypatch, point: str, action) -> list[bool]:
+    """Run ``action`` once at one stage of the observation."""
+    done: list[bool] = []
+    function, call, when = {
+        "after-first-listing": ("_list_set", 1, "after"),
+        "after-one-file": ("_hold_entry", 9, "after"),
+        "after-all-files": ("_hold_entry", 17, "after"),
+        "after-first-relist": ("_list_set", 2, "after"),
+        "after-one-recheck": ("_recheck_entry", 9, "after"),
+        "after-file-rechecks": ("_recheck_entry", 17, "after"),
+        "before-final-listing": ("_list_set", 3, "before"),
+        "after-final-listing": ("_list_set", 3, "after"),
+        "before-directory-recheck": ("_recheck_directories", 1, "before"),
+        "after-directory-recheck": ("_recheck_directories", 1, "after"),
+    }[point]
+    real = getattr(H, function)
+    calls: list[int] = []
+
+    def wrapped(*args):
+        calls.append(1)
+        mine = len(calls) == call
+        if mine and when == "before":
+            action()
+            done.append(True)
+        result = real(*args)
+        if mine and when == "after":
+            action()
+            done.append(True)
+        return result
+
+    monkeypatch.setattr(H, function, wrapped)
+    return done
+
+
+def with_set(world: World, action) -> None:
+    os.chmod(world.directory, 0o700)
+    try:
+        action()
+    finally:
+        if world.directory.is_dir():
+            os.chmod(world.directory, 0o700)
+
+
+def replace_file(world: World, name: str, kind: str = "file") -> None:
+    def act() -> None:
+        path = world.directory / name
+        path.rename(world.above.parent / f"taken-{name}")
+        if kind == "file":
+            path.write_bytes(CONTENT)
+            seal(path)
+        else:
+            make(path, kind, world.above.parent / f"taken-{name}")
+
+    with_set(world, act)
+
+
+def swap_names(world: World, first: str, second: str) -> None:
+    def act() -> None:
+        spare = world.above.parent / "spare"
+        (world.directory / first).rename(spare)
+        (world.directory / second).rename(world.directory / first)
+        spare.rename(world.directory / second)
+
+    with_set(world, act)
+
+
+def rewrite(world: World, name: str) -> None:
+    path = world.directory / name
+    os.chmod(path, 0o600)
+    path.write_bytes(CONTENT.upper())
+    os.chmod(path, 0o400)
+
+
+def replace_set(world: World, kind: str) -> None:
+    os.chmod(world.root, 0o700)
+    moved = world.above.parent / "taken-set"
+    world.directory.rename(moved)
+    if kind == "directory":
+        world.directory.mkdir()
+        seal(world.directory, 0o700)
+    elif kind == "symlink":
+        world.directory.symlink_to(moved)
+
+
+def replace_above(world: World) -> None:
+    world.above.rename(world.above.with_name("taken-above"))
+    world.above.mkdir()
+
+
+#: Changes to the set's names or to a directory: seen at every stage.
+STRUCTURAL = {
+    "unknown-added": lambda w: with_set(w, lambda: (w.directory / "late").touch()),
+    "temporary-added": lambda w: with_set(w, lambda: (w.directory / ".marker.json.tmp").touch()),
+    "file-removed": lambda w: with_set(w, lambda: (w.directory / "marker.json").unlink()),
+    "file-replaced": lambda w: replace_file(w, "marker.json"),
+    "file-linked": lambda w: replace_file(w, "marker.json", "symlink"),
+    "file-fifo": lambda w: replace_file(w, "marker.json", "fifo"),
+    "names-swapped": lambda w: swap_names(w, "candidate.json", "marker.json"),
+    "set-mode": lambda w: os.chmod(w.directory, 0o755),
+    "set-times": lambda w: os.utime(w.directory, ns=(PAST + 1, PAST + 1)),
+    "set-replaced": lambda w: replace_set(w, "directory"),
+    "set-linked": lambda w: replace_set(w, "symlink"),
+    "set-removed": lambda w: replace_set(w, "removed"),
+    "root-mode": lambda w: os.chmod(w.root, 0o755),
+    "root-times": lambda w: os.utime(w.root, ns=(PAST + 1, PAST + 1)),
+    "above-mode": lambda w: os.chmod(w.above, 0o700),
+    "above-replaced": replace_above,
+}
+#: Changes to a file's own metadata only.
+FILE_METADATA = {
+    "file-mode": lambda w: os.chmod(w.directory / "marker.json", 0o600),
+    "file-times": lambda w: os.utime(w.directory / "marker.json", ns=(PAST + 1, PAST + 1)),
+    "file-rewritten": lambda w: rewrite(w, "marker.json"),
+    "file-second-link": lambda w: os.link(
+        w.directory / "marker.json", w.above.parent / "late-link"
+    ),
+    "last-file-mode": lambda w: os.chmod(w.directory / NAMES[-1], 0o600),
+}
+
+
+@pytest.mark.parametrize(
+    "point",
+    ["after-first-listing", "after-one-file", "after-all-files", "after-first-relist",
+     "after-one-recheck", "after-file-rechecks", "before-final-listing",
+     "before-directory-recheck"],
+)
+@pytest.mark.parametrize("change", sorted(STRUCTURAL))
+def test_a_swap_addition_or_removal_is_refused(world: World, monkeypatch, point, change) -> None:
+    done = at(monkeypatch, point, lambda: STRUCTURAL[change](world))
+    with pytest.raises(O.ObservationRefused) as caught:
+        world.observe()
+    assert done
+    # Before ``marker.json``, the twelfth name, is first held, a replacement by a
+    # non-regular object is refused as what it is.
+    early = point in ("after-first-listing", "after-one-file")
+    expected = {"file-linked": "symlink", "file-fifo": "type"}.get(change) if early else None
+    assert caught.value.reason == (expected or "changed")
+
+
+@pytest.mark.parametrize("point", ["after-all-files", "after-first-relist"])
+@pytest.mark.parametrize("change", sorted(FILE_METADATA))
+def test_a_file_metadata_change_before_its_recheck_is_refused(
+    world: World, monkeypatch, point, change
+) -> None:
+    done = at(monkeypatch, point, lambda: FILE_METADATA[change](world))
+    refused(world, "changed", "evidence-set-file")
+    assert done
+
+
+@pytest.mark.parametrize("swap", ["replaced", "symlink", "fifo", "removed"])
+def test_a_file_swapped_between_examination_and_open_is_refused(
+    world: World, monkeypatch, swap
+) -> None:
+    done: list[bool] = []
+    real = H._open
+
+    def opening(dir_fd, name, flags, subject):
+        if name == "marker.json" and not done:
+            done.append(True)
+            if swap == "removed":
+                with_set(world, lambda: (world.directory / name).unlink())
+            else:
+                replace_file(world, name, "file" if swap == "replaced" else swap)
+        return real(dir_fd, name, flags, subject)
+
+    monkeypatch.setattr(H, "_open", opening)
+    refused(world, "changed", "evidence-set-file")
+    assert done
+
+
+@pytest.mark.parametrize("swap", ["directory", "symlink", "removed"])
+def test_a_set_swapped_between_examination_and_open_is_not_followed(
+    world: World, monkeypatch, swap
+) -> None:
+    done: list[bool] = []
+    real = O._open
+
+    def opening(dir_fd, name, flags, subject):
+        if name == SET_NAME and not done:
+            done.append(True)
+            replace_set(world, swap)
+        return real(dir_fd, name, flags, subject)
+
+    monkeypatch.setattr(O, "_open", opening)
+    refused(world, "changed", "evidence-set")
+    assert done
+
+
+@pytest.mark.parametrize("call", [2, 3])
+@pytest.mark.parametrize("later", ["extra", "missing", "repeated", "unlistable"])
+def test_a_different_later_listing_is_a_change(world: World, monkeypatch, call, later) -> None:
+    calls: list[int] = []
+    real = os.scandir
+
+    class Entry:
+        def __init__(self, name):
+            self.name = name
+
+    class Faked:
+        def __init__(self, fd):
+            calls.append(1)
+            self.mine = len(calls) == call
+            if self.mine and later == "unlistable":
+                raise OSError(5, "synthetic")
+            with real(fd) as entries:
+                names = [e.name for e in entries]
+            if self.mine:
+                names = {
+                    "extra": [*names, "late"], "missing": names[1:],
+                    "repeated": [*names, names[0]],
+                }[later]
+            self.items = [Entry(n) for n in names]
+
+        def __enter__(self):
+            return iter(self.items)
+
+        def __exit__(self, *exc):
+            return None
+
+    monkeypatch.setattr(os, "scandir", Faked)
+    with pytest.raises(O.ObservationRefused) as caught:
+        world.observe()
+    assert caught.value.reason == "changed" and len(calls) == call
+
+
+#: Every moment from the last file being held to the last directory recheck. The
+#: second table reading follows all of them (Codex R1-2).
+LATE_PHASES = [
+    "after-all-files", "after-first-relist", "after-one-recheck", "after-file-rechecks",
+    "before-final-listing", "after-final-listing", "before-directory-recheck",
+    "after-directory-recheck",
+]
+
+
+def change_table(world: World, later: str) -> None:
+    text = world.table.read_text()
+    if later == "added":
+        world.table.write_text(text + "99 25 8:9 / /mnt rw - ext4 /dev/x rw\n")
+    elif later == "under-the-root":
+        # The case of the finding: a mount inside the evidence root, after the
+        # file, listing and directory examinations that could have shown a change.
+        point = f"{world.root}/new"
+        world.table.write_text(text + f"99 25 8:9 / {point} rw - ext4 /dev/x rw\n")
+    elif later == "on-the-set":
+        world.table.write_text(text + f"99 25 8:9 / {world.directory} rw - ext4 /dev/x rw\n")
+    elif later == "idmapped":
+        world.table.write_text(text.replace(" rw - ", " rw,idmapped - "))
+    elif later == "empty":
+        world.table.write_text("")
+    else:
+        moved = world.table.with_name("old-table")
+        world.table.rename(moved)
+        if later == "linked":
+            world.table.symlink_to(moved)
+
+
+TABLE_CHANGES = ["added", "under-the-root", "on-the-set", "idmapped", "empty", "removed", "linked"]
+
+
+@pytest.mark.parametrize("later", TABLE_CHANGES)
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_a_mount_table_change_at_any_late_phase_is_refused(
+    world: World, monkeypatch, phase, later
+) -> None:
+    done = at(monkeypatch, phase, lambda: change_table(world, later))
+    refused(world, "changed", "mount-table")
+    assert done
+
+
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_an_unchanged_table_at_any_late_phase_is_accepted(
+    world: World, monkeypatch, phase
+) -> None:
+    """The control: the same hooks, with nothing changed, observe the same facts."""
+    expected = world.observe()
+    done = at(monkeypatch, phase, lambda: None)
+    assert world.observe() == expected
+    assert done
+
+
+def test_the_second_table_reading_is_the_last_observation(world: World, monkeypatch) -> None:
+    """After the second reading nothing is walked, listed, opened or examined: the
+    only thing left is closing the descriptors and returning."""
+    after: list[str] = []
+    state = {"second": False}
+    real_read = H._read_mount_table
+    reads: list[int] = []
+
+    def reading(path):
+        reads.append(1)
+        result = real_read(path)
+        state["second"] = len(reads) == 2
+        return result
+
+    monkeypatch.setattr(H, "_read_mount_table", reading)
+    for name in (
+        "_walk", "_list_set", "_hold_entry", "_recheck_entry", "_recheck_directories",
+        "_relist_set", "_entry", "_fstat", "_posix_acl", "_open",
+    ):
+        real = getattr(H, name)
+
+        def spy(*args, real=real, name=name):
+            if state["second"]:
+                after.append(name)
+            return real(*args)
+
+        monkeypatch.setattr(H, name, spy)
+    monkeypatch.setattr(os, "scandir", _spy_scandir(state, after))
+    world.observe()
+    assert len(reads) == 2 and state["second"]
+    assert after == []
+
+
+def _spy_scandir(state, after):
+    real = os.scandir
+
+    def scandir(*args, **kwargs):
+        if state["second"]:
+            after.append("scandir")
+        return real(*args, **kwargs)
+
+    return scandir
+
+
+@pytest.mark.parametrize("later", ["added", "idmapped", "empty", "removed", "linked"])
+def test_a_different_second_table_reading_is_refused(world: World, monkeypatch, later) -> None:
+    done = at(monkeypatch, "after-all-files", lambda: change_table(world, later))
+    refused(world, "changed", "mount-table")
+    assert done
+
+
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_a_late_table_change_leaves_no_partial_result_and_no_descriptor(
+    world: World, monkeypatch, phase
+) -> None:
+    done = at(monkeypatch, phase, lambda: change_table(world, "under-the-root"))
+    before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(O.ObservationRefused):
+        world.observe()
+    assert done and len(os.listdir("/proc/self/fd")) == before
+
+
+def test_a_mount_after_the_second_reading_is_not_seen(world: World, monkeypatch) -> None:
+    """A stated limit: nothing is examined after the last reading."""
+    real = H._read_mount_table
+    reads: list[int] = []
+
+    def reading(path):
+        reads.append(1)
+        result = real(path)
+        if len(reads) == 2:
+            change_table(world, "under-the-root")
+        return result
+
+    monkeypatch.setattr(H, "_read_mount_table", reading)
+    found = world.observe()
+    assert not any(m.point.startswith(str(world.root)) for m in found.root.mounts)
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("", "ambiguous"), ("garbage\n", "ambiguous"),
+        ("26 25 8:2 / /mnt rw - ext4 x rw\n", "ambiguous"),
+        ("x" * (O.MOUNT_TABLE_LIMIT + 1), "unbounded"),
+        (
+            "25 1 8:1 / / rw - ext4 /dev/s rw\n" * (S.MAX_TABLE_MOUNTS + 1),
+            "unbounded",
+        ),
+    ],
+    ids=["empty", "garbage", "no-root", "too-long", "too-many-mounts"],
+)
+def test_an_unusable_or_oversize_table_is_refused_before_any_walk(
+    world: World, monkeypatch, text, reason
+) -> None:
+    world.table.write_text(text)
+    monkeypatch.setattr(H, "_walk", lambda *a: pytest.fail("walked"))
+    refused(world, reason, "mount-table")
+
+
+# --- descriptors -----------------------------------------------------------------------
+
+
+def count_opens(world: World, monkeypatch) -> int:
+    calls: list[int] = []
+    real = os.open
+
+    def spy(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(os, "open", spy)
+    world.observe()
+    monkeypatch.setattr(os, "open", real)
+    return len(calls)
+
+
+def test_a_failure_at_any_open_leaves_no_descriptor(world: World, monkeypatch) -> None:
+    total = count_opens(world, monkeypatch)
+    assert total == len(P._chain(str(world.directory))) + len(NAMES) + 2
+    real = os.open
+    for failing in range(total):
+        calls: list[int] = []
+
+        def spy(*args, failing=failing, calls=calls, **kwargs):
+            calls.append(1)
+            if len(calls) == failing + 1:
+                raise OSError(24, "synthetic")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(os, "open", spy)
+        before = len(os.listdir("/proc/self/fd"))
+        with pytest.raises(O.ObservationRefused):
+            world.observe()
+        assert len(os.listdir("/proc/self/fd")) == before, failing
+
+
+@pytest.mark.parametrize("function", ["fstat", "stat", "listxattr"])
+def test_a_failure_at_any_examination_leaves_no_descriptor(
+    world: World, monkeypatch, function
+) -> None:
+    real = getattr(os, function)
+    for failing in range(0, 120, 3):
+        calls: list[int] = []
+
+        def spy(*args, failing=failing, calls=calls, **kwargs):
+            calls.append(1)
+            if len(calls) == failing + 1:
+                raise PermissionError(13, "synthetic")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(os, function, spy)
+        before = len(os.listdir("/proc/self/fd"))
+        try:
+            world.observe()
+        except O.ObservationRefused:
+            pass
+        else:
+            assert len(calls) <= failing, failing
+        monkeypatch.setattr(os, function, real)
+        assert len(os.listdir("/proc/self/fd")) == before, failing
+
+
+@pytest.mark.parametrize("function", ["_hold_entry", "_recheck_entry", "_recheck_directories"])
+def test_an_interruption_leaves_no_descriptor(world: World, monkeypatch, function) -> None:
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(H, function, interrupt)
+    before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(KeyboardInterrupt):
+        world.observe()
+    assert len(os.listdir("/proc/self/fd")) == before
+
+
+# --- containment -----------------------------------------------------------------------
+
+
+def test_the_module_reads_no_content_writes_nothing_and_executes_nothing() -> None:
+    tree = ast.parse(MODULE.read_text(encoding="utf-8"))
+    imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    assert imports == {
+        "__future__", "os", "stat", "dataclasses", "rp11_evidence_root",
+        "rp11_issuance_observer", "rp11_issuance_policy", "rp11_marker_storage_policy",
+    }
+    imported = {
+        a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names
+    }
+    # No content reader, parser, semantic judge, identity or writer.
+    assert not imported & {
+        "_read_file", "_read_bounded", "_read_record", "_collect_files", "_list_bundle",
+        "observe_issuance", "EvidenceFile", "pre_publication_problems",
+        "retained_activation_problems", "disposal_problems", "set_identity",
+        "mutation_authority_problems", "publication_policy_values",
+    }
+    # ``os`` is used for the listing alone; every open and read goes through the
+    # observer helpers named above, and only the table helper reads.
+    assert {
+        n.attr for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+        and n.value.id == "os"
+    } == {"scandir"}
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    attributes = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert not (names | attributes) & {
+        "open", "exec", "eval", "__import__", "environ", "getenv", "read", "read_bytes",
+        "read_text", "listdir", "getxattr", "write", "mkdir", "rename", "unlink", "remove",
+        "rmdir", "chmod", "chown", "setxattr", "utime", "truncate", "flock", "geteuid",
+        "getuid", "system", "popen", "fork", "spawn", "subprocess", "now", "utcnow",
+        "sha256", "hashlib", "parse_canonical", "run_pass_a",
+    }
+    public = [
+        n.name for n in tree.body
+        if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
+    ]
+    assert public == ["observe_evidence_set", "evidence_set_problems"]
+    constants = [
+        n.value for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("/")
+        and "\n" not in n.value
+    ]
+    # The one other is the separator that joins the root and the set name.
+    assert [c for c in constants if c != "/"] == ["/proc/self/mountinfo"]
+
+
+def test_nothing_imports_the_module() -> None:
+    for relative in ("infra", "tools", "application", "adapters", "domain", "ext", "models",
+                     "helpers", "connectors", "main.py", "config.py"):
+        target = ROOT / relative
+        for path in [target] if target.is_file() else target.rglob("*.py"):
+            if path == MODULE or "__pycache__" in path.parts:
+                continue
+            # Docstrings may name it; no import or other string may.
+            source = ast.parse(path.read_text(encoding="utf-8"))
+            documented = {
+                id(node.body[0].value) for node in ast.walk(source)
+                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                     ast.AsyncFunctionDef))
+                and node.body and isinstance(node.body[0], ast.Expr)
+                and isinstance(node.body[0].value, ast.Constant)
+            }
+            for node in ast.walk(source):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    assert "rp11_evidence_set" not in ast.dump(node), path
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    assert id(node) in documented or "rp11_evidence_set" not in node.value, path
+
+
+def test_the_pinned_trust_model_describes_this_module_and_version_4_is_refused() -> None:
+    """Codex R1-1: version 4 said no observer or judge covers a set object, which
+    this module made untrue. Version 5 says what is observed and judged here."""
+    pin = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
+    superseded = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/5"
+    assert R.TRUST_MODEL_SHA256 == pin != superseded
+    raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == pin
+    text = " ".join(raw.decode("utf-8").split())
+    assert "it observes no set directory and no set file" not in text
+    assert "nothing observes or judges any of these on a set object" not in text
+    # What the record now says, each held to the module's own selection.
+    assert (
+        "The evidence set observer reads, for **one** set that a caller selects by "
+        "activation and attempt"
+    ) in text
+    assert "It reads no file content, looks up no other set and has observed no real host." in (
+        text.replace("**", "")
+    )
+    assert "the names listed in the set directory" in text
+    assert "A pure judgement of its facts always ends with blockers" in text
+    # The record's TM-8 set is the module's selection, and the module keeps every
+    # blocker the record says nothing shows.
+    assert len(H.SET_FILES) == 17 == len(S.SET_FILES)
+    assert P.HOST_UNATTESTED == ("mount-residual-host-unattested",)
+    for blocker in (
+        "evidence-set-write-once-history-unproven", "evidence-set-authorship-unauthenticated",
+        "evidence-set-content-unverified", "evidence-set-retention-unproven",
+        "evidence-set-confirmation-uncovered", "evidence-other-sets-unobserved",
+        "mount-residual-host-unattested",
+    ):
+        assert blocker in H.BLOCKERS
+
+
+def test_the_largest_observable_mount_text_is_not_called_unbounded(
+    world: World, monkeypatch
+) -> None:
+    """A table filled to the observer's byte limit is read and then judged."""
+    accept_this_user(world, monkeypatch)
+    text = world.table.read_text()
+    prefix, suffix = "999 25 250:250 / /mnt/synthetic rw - ext4 ", " rw\n"
+    room = O.MOUNT_TABLE_LIMIT - len(text) - len(prefix) - len(suffix)
+    world.table.write_text(f"{text}{prefix}{'a' * room}{suffix}")
+    assert world.table.stat().st_size == O.MOUNT_TABLE_LIMIT
+    assert judged(world.observe()) == BLOCKERS

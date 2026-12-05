@@ -41,12 +41,21 @@ All of these, none granted here:
    [implementation](rp11-residual-acceptance-handback.md#3b-codex-final-re-review)
    passed Codex final re-review with no unresolved finding.
    **No residual is cleared**: accepting is less than clearing. A real-host
-   attestation of that record is also required. Its
-   [bytes and bindings](rp11-host-attestation-contract-handback.md) have an inert,
-   unwired contract, which passed Codex final re-review with no unresolved
-   finding; **no procedure makes one and none exists**, so the
+   attestation of that record is also required. Its bytes and bindings have inert,
+   unwired drafts (pre-issue record and
+   [activation marker](rp11-activation-marker-handback.md#6a-codex-final-review),
+   source-reviewed with no unresolved finding); **no procedure makes one and none exists**, so the
    judgements refuse and `layout-observed` cannot be satisfied today.
    `layout-observed` is a step name: no layout has been observed.
+9. **Confirmation before activation** (owner, 2026-11-30). The cases of this
+   contract end with a swap of the current record and have no confirmation or
+   marker case. They must be revised and reviewed before any rehearsal of a
+   release
+   ([open items](rp11-activation-marker-handback.md#4-open-before-any-wiring)).
+   The unwired
+   [marker publication precursor](rp11-marker-publication-handback.md#5a-codex-final-review)
+   is source-reviewed as an inert precursor only; it is not an accepted executor
+   of this contract and is no case of it.
 
 ## 2. Tracing and normalization
 

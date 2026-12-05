@@ -988,11 +988,70 @@ PERMITTED_RP11_RESIDUAL_ACCEPTANCE_PRECURSOR = frozenset({
 
 
 #: The RP-11 host attestation contract **review precursor** (2026-11-30): a pure
-#: judge of stated attestation bytes, which nothing imports, which builds no
-#: attestation and lifts no refusal; declaring it permits its presence for review
+#: judge of stated attestation bytes, imported only by the unwired activation
+#: marker, which builds no attestation and lifts no refusal; declaring it permits its presence for review
 #: and attests no host. One file, not a prefix.
 PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR = frozenset({
     "tools/rp11_host_attestation_contract.py",
+})
+
+
+#: The RP-11 activation marker **review precursor** (2026-11-30): a pure judge of
+#: stated candidate and marker bytes, imported only by the unwired publication
+#: writer and reconciliation reader, which publish and
+#: activate nothing; declaring it permits its presence for review and attests no
+#: host. One file, not a prefix.
+PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR = frozenset({
+    "tools/rp11_activation_marker.py",
+})
+
+
+#: The RP-11 marker publication **review precursor** (2026-11-30): an unwired
+#: writer with no path, identity or retention of its own, which only the unwired
+#: reconciliation reader imports and which has run only in temporary directories; declaring it permits its
+#: presence for review and grants no publication. One file, not a prefix.
+PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR = frozenset({
+    "tools/rp11_marker_publication.py",
+})
+
+
+#: The RP-11 marker recovery **review precursor** (2026-12-01): an unwired,
+#: read-only reconciliation reader that takes the keeper lock, deletes, replaces
+#: and quarantines nothing, which nothing imports and which has run only against
+#: fakes and temporary directories; declaring it permits its presence for review,
+#: wires no startup and grants no adoption. One file, not a prefix.
+PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR = frozenset({
+    "tools/rp11_marker_recovery.py",
+})
+
+
+#: The RP-11 marker storage-and-authority policy **review precursor** (2026-12-02):
+#: a pure judge of stated evidence-set bytes and a table of selected future policy,
+#: which nothing imports, which creates, reads and removes no path and grants no
+#: authority; declaring it permits its presence for review and provisions nothing.
+#: One file, not a prefix.
+PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR = frozenset({
+    "tools/rp11_marker_storage_policy.py",
+})
+
+
+#: The RP-11 evidence root observer **review precursor** (2026-12-03): a read-only
+#: reader of directory metadata and a stated mount table, with its containment
+#: judge, which nothing imports, which reads no evidence content and never returns
+#: an unblocked result; declaring it permits its presence for review and grants no
+#: host observation. One file, not a prefix.
+PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR = frozenset({
+    "tools/rp11_evidence_root.py",
+})
+
+
+#: The RP-11 evidence set observer **review precursor** (2026-12-04): a read-only
+#: reader of one selected set's metadata, with its judge, which nothing imports,
+#: which reads no evidence content and never returns an unblocked result;
+#: declaring it permits its presence for review and grants no host observation.
+#: One file, not a prefix.
+PERMITTED_RP11_EVIDENCE_SET_PRECURSOR = frozenset({
+    "tools/rp11_evidence_set.py",
 })
 
 
@@ -1263,6 +1322,18 @@ def scope_violation(path: str) -> str | None:
         return None
     if path in PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR:
         return None
+    if path in PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_EVIDENCE_SET_PRECURSOR:
+        return None
     if path.startswith("adapters/web/templates/"):
         if path in PERMITTED_TEMPLATES:
             return None
@@ -1528,6 +1599,109 @@ def test_the_rp11_host_attestation_contract_allowlist_is_narrow() -> None:
         assert scope_violation(neighbour) is not None, neighbour
 
 
+def test_the_rp11_activation_marker_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_activation_marker.py"})
+    assert PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_activation_marker.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_activation_marker_extra.py",
+        "tools/rp11_activation_marker/__init__.py",
+        "tools/rp11_activation_writer.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_marker_publication_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_marker_publication.py"})
+    assert PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_marker_publication.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_marker_publication_extra.py",
+        "tools/rp11_marker_publication/__init__.py",
+        "tools/rp11_marker_revocation.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_marker_recovery_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_marker_recovery.py"})
+    assert PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_marker_recovery.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_marker_recovery_extra.py",
+        "tools/rp11_marker_recovery/__init__.py",
+        "tools/rp11_marker_quarantine.py",
+        "tools/rp11_marker_cleanup.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_marker_storage_policy_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_marker_storage_policy.py"})
+    assert PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_marker_storage_policy.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_marker_storage_policy_extra.py",
+        "tools/rp11_marker_storage_policy/__init__.py",
+        "tools/rp11_marker_storage_writer.py",
+        "tools/rp11_marker_storage_loader.py",
+        "tools/rp11_marker_disposal.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_evidence_root_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_evidence_root.py"})
+    assert PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_evidence_root.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_evidence_root_extra.py",
+        "tools/rp11_evidence_root/__init__.py",
+        "tools/rp11_evidence_writer.py",
+        "tools/rp11_evidence_loader.py",
+        "tools/rp11_evidence_recovery.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
+def test_the_rp11_evidence_set_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_evidence_set.py"})
+    assert PERMITTED_RP11_EVIDENCE_SET_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_evidence_set.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_EVIDENCE_SET_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_evidence_set_extra.py",
+        "tools/rp11_evidence_set/__init__.py",
+        "tools/rp11_evidence_set_loader.py",
+        "tools/rp11_evidence_set_validator.py",
+        "tools/rp11_evidence_set_disposal.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
 def test_the_rp11_a3_projection_precursor_allowlist_is_narrow() -> None:
     """One exact module, in its own list, and no neighbour of it is permitted."""
     precursor = frozenset({"tools/rp11_a3_projection.py"})
@@ -1654,6 +1828,14 @@ PRODUCTION_ALLOWLISTS = {
     "PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR": (
         PERMITTED_RP11_HOST_ATTESTATION_CONTRACT_PRECURSOR
     ),
+    "PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR": PERMITTED_RP11_ACTIVATION_MARKER_PRECURSOR,
+    "PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR": PERMITTED_RP11_MARKER_PUBLICATION_PRECURSOR,
+    "PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR": PERMITTED_RP11_MARKER_RECOVERY_PRECURSOR,
+    "PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR": (
+        PERMITTED_RP11_MARKER_STORAGE_POLICY_PRECURSOR
+    ),
+    "PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR": PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR,
+    "PERMITTED_RP11_EVIDENCE_SET_PRECURSOR": PERMITTED_RP11_EVIDENCE_SET_PRECURSOR,
 }
 
 

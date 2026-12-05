@@ -2,7 +2,8 @@
 
 **Review precursor. Not wired, not covered, not authority.** Its only importers
 are ``rp11_issuance_policy``, which nothing wired imports, and
-``rp11_host_attestation_contract``, which nothing imports. It is pure: it calls no
+``rp11_host_attestation_contract``, which only the unwired activation marker
+precursor imports. It is pure: it calls no
 function that reads or writes anything, and takes bytes, tables and instants as
 arguments. Nothing here was run against any host.
 
@@ -56,8 +57,8 @@ from .rp11_mount_residual import (
 #: The written record, and the SHA-256 of its file. A test holds the pin to the
 #: file. Changing either is a reviewed change.
 TRUST_MODEL_PATH = "docs/review/rp11-mount-residual-trust-model.md"
-TRUST_MODEL_VERSION = "rp11-mount-residual-trust-model/2"
-TRUST_MODEL_SHA256 = "fdbdf5c7d97ba0b435b6c2d2b22ff4ae246846ba2cc5a64410bd940f7445b59a"
+TRUST_MODEL_VERSION = "rp11-mount-residual-trust-model/5"
+TRUST_MODEL_SHA256 = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
 
 #: What that record accepts, written out so that a limitation added to the
 #: collector is **not** accepted by being added there.

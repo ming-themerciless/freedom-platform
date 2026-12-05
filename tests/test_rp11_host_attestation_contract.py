@@ -1,4 +1,4 @@
-"""The two-phase host attestation contract, over invented bytes only.
+"""The pre-issue host attestation contract, over invented bytes only.
 
 **No document here attests anything.** Every host, attestor, outcome and evidence
 byte is made up. No host, process tree or mount is read, and no result is evidence about
@@ -69,12 +69,6 @@ def residual(mounts=MOUNTS, *, collected=COLLECTED) -> P.MountResidualEvidence:
 RESIDUAL = residual()
 
 
-READ_BACK = NOW
-CONFIRMED_AT = NOW + timedelta(minutes=2)
-LATER = NOW + timedelta(minutes=3)
-CONFIRMER = H.Attestor(identity="Synthetic Confirmer", role="synthetic-confirming-role")
-
-
 def evidence_for(names) -> tuple[H.Evidence, ...]:
     """Invented, opaque bytes. They are no observation."""
     return tuple(
@@ -84,7 +78,6 @@ def evidence_for(names) -> tuple[H.Evidence, ...]:
 
 
 EVIDENCE = evidence_for(H.PRE_ISSUE_ASSUMPTIONS)
-LATE_EVIDENCE = evidence_for(H.CONFIRMED_ASSUMPTIONS)
 
 
 def entry(one: H.Evidence, outcome: str) -> dict:
@@ -134,23 +127,6 @@ def attestation(raw: bytes) -> H.HostAttestation:
 PRE_ISSUE = attestation(canonical(document()))
 
 
-def confirmation_document() -> dict:
-    """An invented confirmation that follows ``PRE_ISSUE``."""
-    return {
-        **common(CONFIRMER),
-        "schema": H.CONFIRMATION_SCHEMA,
-        "pre_issue_sha256": PRE_ISSUE.sha256,
-        "release_read_back_utc": stamp(READ_BACK),
-        "observed_from_utc": stamp(READ_BACK),
-        "observed_to_utc": stamp(CONFIRMED_AT),
-        "attested_utc": stamp(CONFIRMED_AT),
-        "confirmed": [
-            entry(LATE_EVIDENCE[0], H.HELD_THROUGH_READ_BACK),
-            entry(LATE_EVIDENCE[1], H.HELD_AS_OF_OBSERVATION),
-        ],
-    }
-
-
 def judge(stated: object = "default", **changes) -> tuple[str, ...]:
     if stated == "default":
         stated = PRE_ISSUE
@@ -161,29 +137,11 @@ def judge(stated: object = "default", **changes) -> tuple[str, ...]:
     return H.pre_issue_problems(stated, **values)
 
 
-def confirm(stated: object = "default", **changes) -> tuple[str, ...]:
-    if stated == "default":
-        stated = attestation(canonical(confirmation_document()))
-    values = {
-        "evidence": LATE_EVIDENCE, "pre_issue": PRE_ISSUE, "pre_issue_evidence": EVIDENCE,
-        "host": HOST, "attestor": ATTESTOR, "confirmer": CONFIRMER,
-        "mount_residual": RESIDUAL, "mounts": MOUNTS, "attempt": attempt(),
-        "release_read_back_utc": READ_BACK, "now": LATER, **changes,
-    }
-    return H.confirmation_problems(stated, **values)
-
-
 def edited(edit) -> tuple[str, ...]:
     """The problems of the document after ``edit``, with its own correct digest."""
     changed = document()
     edit(changed)
     return judge(attestation(canonical(changed)))
-
-
-def confirmed(edit) -> tuple[str, ...]:
-    changed = confirmation_document()
-    edit(changed)
-    return confirm(attestation(canonical(changed)))
 
 
 def put(*path, value):
@@ -215,9 +173,7 @@ def paths(value, prefix=()):
 
 ALL_PATHS = tuple(paths(document()))
 IDS = [".".join(map(str, p)) for p in ALL_PATHS]
-LATE_PATHS = tuple(paths(confirmation_document()))
-LATE_IDS = [".".join(map(str, p)) for p in LATE_PATHS]
-LISTS = ("observed", "undertaken", "confirmed")
+LISTS = ("observed", "undertaken")
 
 
 # --- the consistent case, and what it does not do -----------------------------------------
@@ -225,7 +181,6 @@ LISTS = ("observed", "undertaken", "confirmed")
 
 def test_a_consistent_statement_raises_no_problem() -> None:
     assert judge() == ()
-    assert confirm() == ()
 
 
 def test_the_assumptions_are_those_of_the_pinned_record() -> None:
@@ -237,7 +192,7 @@ def test_the_assumptions_are_those_of_the_pinned_record() -> None:
 
 
 def test_a_consistent_statement_removes_no_refusal_and_closes_no_gate(monkeypatch) -> None:
-    assert judge() == () and confirm() == ()
+    assert judge() == ()
     assert P.HOST_UNATTESTED == ("mount-residual-host-unattested",)
     facts = issue(mount_residual=RESIDUAL)
     assert P.publication_problems(facts, now=NOW) == ("mount-residual-host-unattested",)
@@ -317,11 +272,6 @@ def test_every_field_is_required(path) -> None:
     check_removed(edited, path, "host-attestation")
 
 
-@pytest.mark.parametrize("path", LATE_PATHS, ids=LATE_IDS)
-def test_every_confirmation_field_is_required(path) -> None:
-    check_removed(confirmed, path, "host-confirmation")
-
-
 SHAPES = [True, False, None, 0, 1, "", " padded ", [], {}]
 SHAPE_IDS = ["true", "false", "null", "zero", "one", "empty", "padded", "list", "object"]
 
@@ -343,12 +293,6 @@ def test_no_field_accepts_a_boolean_or_another_shape(path, value) -> None:
     check_shape(edited, path, value, "host-attestation")
 
 
-@pytest.mark.parametrize("path", LATE_PATHS, ids=LATE_IDS)
-@pytest.mark.parametrize("value", SHAPES, ids=SHAPE_IDS)
-def test_no_confirmation_field_accepts_a_boolean_or_another_shape(path, value) -> None:
-    check_shape(confirmed, path, value, "host-confirmation")
-
-
 @pytest.mark.parametrize(
     "path",
     [(), ("host",), ("attestor",), ("user_namespaces",), ("observed", 0), ("undertaken", 0)],
@@ -356,11 +300,6 @@ def test_no_confirmation_field_accepts_a_boolean_or_another_shape(path, value) -
 )
 def test_an_extra_field_is_refused(path) -> None:
     assert edited(put(*path, "attested", value="yes")) == ("host-attestation-malformed",)
-
-
-@pytest.mark.parametrize("path", [(), ("confirmed", 1)], ids=["top", "entry"])
-def test_an_extra_confirmation_field_is_refused(path) -> None:
-    assert confirmed(put(*path, "attested", value="yes")) == ("host-confirmation-malformed",)
 
 
 @pytest.mark.parametrize(
@@ -378,7 +317,8 @@ def test_an_instant_has_one_spelling(value) -> None:
 @pytest.mark.parametrize("index", range(2), ids=H.CONFIRMED_ASSUMPTIONS)
 @pytest.mark.parametrize(
     "claim",
-    [H.MET, H.HELD_THROUGH_READ_BACK, H.HELD_AS_OF_OBSERVATION, "completed", "confirmed"],
+    [H.MET, "held-through-confirmation-observation", "held-as-of-observation", "completed",
+     "confirmed"],
 )
 def test_a_pre_issue_undertaking_cannot_be_a_completion(index, claim) -> None:
     assert edited(put("undertaken", index, "status", value=claim)) == (
@@ -412,6 +352,63 @@ def test_tm_7_and_tm_8_cannot_be_moved_among_the_observations(name) -> None:
         assert any(p.startswith("host-attestation-evidence-") for p in problems)
 
 
+def test_the_superseded_pre_issue_schema_is_refused() -> None:
+    assert H.PRE_ISSUE_SCHEMA == "rp11-host-pre-issue-attestation/2"
+    assert edited(put("schema", value="rp11-host-pre-issue-attestation/1")) == (
+        "host-attestation-schema",
+    )
+
+
+def test_a_record_made_under_the_superseded_trust_model_is_refused() -> None:
+    def old(changed):
+        changed["schema"] = "rp11-host-pre-issue-attestation/1"
+        changed["trust_model_version"] = "rp11-mount-residual-trust-model/2"
+        changed["trust_model_sha256"] = (
+            "fdbdf5c7d97ba0b435b6c2d2b22ff4ae246846ba2cc5a64410bd940f7445b59a"
+        )
+
+    assert edited(old) == ("host-attestation-schema", "host-attestation-model")
+
+
+VERSION_3 = {
+    "trust_model_version": "rp11-mount-residual-trust-model/3",
+    "trust_model_sha256": "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
+}
+
+
+def test_a_current_schema_record_naming_version_3_is_refused() -> None:
+    assert edited(lambda changed: changed.update(VERSION_3)) == ("host-attestation-model",)
+
+
+def test_residual_evidence_naming_version_3_is_refused_before_the_record_is_read() -> None:
+    acceptance = canonical({**json.loads(RESIDUAL.acceptance), **VERSION_3})
+    old = dataclasses.replace(RESIDUAL, acceptance=acceptance, acceptance_sha256=sha(acceptance))
+    stated = {**document(), **VERSION_3, "acceptance_sha256": sha(acceptance)}
+    assert judge(attestation(canonical(stated)), mount_residual=old) == (
+        "mount-residual-trust-model",
+    )
+
+
+#: Version 4 as it was pinned until 2026-12-04 (Codex R1 on the evidence set observer).
+VERSION_4 = {
+    "trust_model_version": "rp11-mount-residual-trust-model/4",
+    "trust_model_sha256": "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3",
+}
+
+
+def test_a_current_schema_record_naming_version_4_is_refused() -> None:
+    assert edited(lambda changed: changed.update(VERSION_4)) == ("host-attestation-model",)
+
+
+def test_residual_evidence_naming_version_4_is_refused_before_the_record_is_read() -> None:
+    acceptance = canonical({**json.loads(RESIDUAL.acceptance), **VERSION_4})
+    old = dataclasses.replace(RESIDUAL, acceptance=acceptance, acceptance_sha256=sha(acceptance))
+    stated = {**document(), **VERSION_4, "acceptance_sha256": sha(acceptance)}
+    assert judge(attestation(canonical(stated)), mount_residual=old) == (
+        "mount-residual-trust-model",
+    )
+
+
 def test_the_earlier_single_record_is_not_accepted() -> None:
     old = {
         **{k: v for k, v in document().items() if k not in ("observed", "undertaken")},
@@ -422,12 +419,6 @@ def test_the_earlier_single_record_is_not_accepted() -> None:
         ],
     }
     assert judge(attestation(canonical(old))) == ("host-attestation-malformed",)
-
-
-def test_neither_record_stands_in_for_the_other() -> None:
-    late = attestation(canonical(confirmation_document()))
-    assert judge(late) == ("host-attestation-malformed",)
-    assert confirm(PRE_ISSUE) == ("host-confirmation-malformed",)
 
 
 @pytest.mark.parametrize("index", range(2), ids=H.CONFIRMED_ASSUMPTIONS)
@@ -448,32 +439,10 @@ def test_only_met_passes_for_each_observed_assumption(index, outcome) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    ("index", "outcome"),
-    [
-        (0, H.NOT_MET), (0, H.NOT_DETERMINED), (0, H.HELD_AS_OF_OBSERVATION),
-        (1, H.NOT_MET), (1, H.NOT_DETERMINED), (1, H.HELD_THROUGH_READ_BACK),
-    ],
-)
-def test_each_confirmed_assumption_has_one_passing_word(index, outcome) -> None:
-    assert confirmed(put("confirmed", index, "outcome", value=outcome)) == (
-        f"host-confirmation-unmet:{H.CONFIRMED_ASSUMPTIONS[index]}",
-    )
-
-
 @pytest.mark.parametrize("outcome", ["MET", "yes", "true", "clear", "unsupported", H.UNDERTAKEN])
 def test_an_unknown_outcome_is_malformed(outcome) -> None:
     assert edited(put("observed", 0, "outcome", value=outcome)) == (
         "host-attestation-malformed",
-    )
-    assert confirmed(put("confirmed", 0, "outcome", value=outcome)) == (
-        "host-confirmation-malformed",
-    )
-
-
-def test_a_plain_met_is_not_a_confirmation_word() -> None:
-    assert confirmed(put("confirmed", 1, "outcome", value=H.MET)) == (
-        "host-confirmation-malformed",
     )
 
 
@@ -510,11 +479,8 @@ def test_user_namespaces_may_be_either_known_state() -> None:
 
 # --- the evidence bytes ---------------------------------------------------------------------
 
-PHASES = [
-    (judge, EVIDENCE, "evidence", "host-attestation"),
-    (confirm, LATE_EVIDENCE, "evidence", "host-confirmation"),
-]
-PHASE_IDS = ["pre-issue", "confirmation"]
+PHASES = [(judge, EVIDENCE, "evidence", "host-attestation")]
+PHASE_IDS = ["pre-issue"]
 
 
 @pytest.mark.parametrize("digest", ["0" * 63, "A" * 64, "g" * 64, "0" * 65])
@@ -535,10 +501,6 @@ def test_an_arbitrary_digest_does_not_pass() -> None:
     for index, name in enumerate(H.PRE_ISSUE_ASSUMPTIONS):
         assert edited(put("observed", index, "evidence_sha256", value="f" * 64)) == (
             f"host-attestation-evidence-mismatch:{name}",
-        )
-    for index, name in enumerate(H.CONFIRMED_ASSUMPTIONS):
-        assert confirmed(put("confirmed", index, "evidence_sha256", value="f" * 64)) == (
-            f"host-confirmation-evidence-mismatch:{name}",
         )
 
 
@@ -613,127 +575,6 @@ def test_the_same_bytes_cannot_serve_two_assumptions() -> None:
     )
 
 
-def test_pre_issue_bytes_cannot_serve_as_confirmation() -> None:
-    supplied = (dataclasses.replace(LATE_EVIDENCE[0], raw=EVIDENCE[0].raw), LATE_EVIDENCE[1])
-    changed = confirmation_document()
-    changed["confirmed"][0] = entry(supplied[0], H.HELD_THROUGH_READ_BACK)
-    assert confirm(attestation(canonical(changed)), evidence=supplied) == (
-        "host-confirmation-evidence-repeated",
-    )
-
-
-# --- the confirmation follows one pre-issue record and the read-back --------------------------
-
-
-@pytest.mark.parametrize(
-    ("changes", "expected"),
-    [
-        ({"pre_issue": None}, "host-attestation-missing"),
-        ({"pre_issue_evidence": None}, "host-attestation-evidence-missing"),
-        ({"pre_issue_evidence": EVIDENCE[:-1]}, "host-attestation-evidence-set"),
-        ({"mount_residual": None}, "mount-residual-unevidenced"),
-    ],
-    ids=["no-record", "no-evidence", "partial-evidence", "no-residual"],
-)
-def test_a_confirmation_needs_a_passing_pre_issue_record(changes, expected) -> None:
-    assert confirm(**changes) == ("host-confirmation-pre-issue", expected)
-
-
-def test_an_unmet_pre_issue_record_cannot_be_confirmed() -> None:
-    changed = document()
-    changed["observed"][0]["outcome"] = H.NOT_MET
-    assert confirm(pre_issue=attestation(canonical(changed))) == (
-        "host-confirmation-pre-issue", "host-attestation-unmet:TM-1",
-    )
-
-
-def test_another_passing_pre_issue_record_is_not_the_one_named() -> None:
-    changed = document()
-    changed["user_namespaces"]["state"] = "disabled"
-    assert confirm(pre_issue=attestation(canonical(changed))) == (
-        "host-confirmation-pre-issue-identity",
-    )
-
-
-def test_a_pre_issue_record_attested_after_the_read_back_cannot_be_confirmed() -> None:
-    changed = document()
-    changed["attested_utc"] = stamp(READ_BACK + timedelta(microseconds=1))
-    problems = confirm(pre_issue=attestation(canonical(changed)))
-    assert problems == ("host-confirmation-pre-issue", "host-attestation-order")
-
-
-def test_the_pre_issue_record_must_still_be_fresh_at_the_read_back() -> None:
-    late = COLLECTED + H.MAX_ATTESTED_AGE + timedelta(microseconds=1)
-    assert confirm(release_read_back_utc=late, now=late) == (
-        "host-confirmation-pre-issue", "host-attestation-stale",
-    )
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        put("observed_from_utc", value=stamp(READ_BACK - timedelta(microseconds=1))),
-        put("observed_from_utc", value=stamp(CONFIRMED_AT + timedelta(microseconds=1))),
-        put("attested_utc", value=stamp(CONFIRMED_AT - timedelta(microseconds=1))),
-        put("attested_utc", value=stamp(LATER + timedelta(microseconds=1))),
-    ],
-    ids=["before-read-back", "reversed", "before-observation-end", "future"],
-)
-def test_a_confirmation_is_observed_after_the_read_back(edit) -> None:
-    assert confirmed(edit) == ("host-confirmation-order",)
-
-
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {"release_read_back_utc": None},
-        {"release_read_back_utc": READ_BACK.replace(tzinfo=None)},
-        {"release_read_back_utc": LATER + timedelta(microseconds=1)},
-        {"release_read_back_utc": STARTED - timedelta(microseconds=1)},
-        # No read-back has happened yet at the moment of judgement.
-        {"now": READ_BACK - timedelta(microseconds=1)},
-        {"confirmer": None},
-        {"attestor": None},
-    ],
-    ids=["none", "naive", "future", "before-attempt", "not-yet", "no-confirmer", "no-attestor"],
-)
-def test_a_malformed_confirmation_request_refuses(changes) -> None:
-    assert confirm(**changes) == ("host-confirmation-request",)
-
-
-@pytest.mark.parametrize(
-    ("path", "value", "expected"),
-    [
-        (("schema",), H.PRE_ISSUE_SCHEMA, "schema"),
-        (("trust_model_sha256",), "0" * 64, "model"),
-        (("host", "boot_id_sha256"), "0" * 64, "host"),
-        (("attempt_id",), "b" * 32, "attempt"),
-        (("attestor", "identity"), "Synthetic Attestor", "attestor"),
-        (("snapshot_sha256",), "0" * 64, "residual"),
-        (("acceptance_sha256",), "0" * 64, "residual"),
-        (("pre_issue_sha256",), "0" * 64, "pre-issue-identity"),
-        (("release_read_back_utc",), stamp(READ_BACK - timedelta(microseconds=1)), "read-back"),
-    ],
-)
-def test_each_confirmation_binding_must_match_exactly(path, value, expected) -> None:
-    assert confirmed(put(*path, value=value)) == (f"host-confirmation-{expected}",)
-
-
-@pytest.mark.parametrize(
-    ("stated", "expected"),
-    [
-        (None, "host-confirmation-missing"),
-        (True, "host-confirmation-malformed"),
-        (H.HostAttestation(raw=canonical(confirmation_document()), sha256="0" * 64),
-         "host-confirmation-digest"),
-        (attestation(canonical(confirmation_document())[:-1]), "host-confirmation-malformed"),
-    ],
-    ids=["none", "true", "digest", "truncated"],
-)
-def test_a_missing_or_unusable_confirmation_is_refused(stated, expected) -> None:
-    assert confirm(stated) == (expected,)
-
-
 # --- the bindings -----------------------------------------------------------------------
 
 
@@ -801,17 +642,12 @@ def test_a_malformed_expectation_refuses(changes) -> None:
 
 
 def test_no_argument_states_a_result_and_none_has_a_default() -> None:
-    assert tuple(inspect.signature(H.pre_issue_problems).parameters) == (
+    parameters = inspect.signature(H.pre_issue_problems).parameters
+    assert tuple(parameters) == (
         "attestation", "evidence", "host", "attestor", "mount_residual", "mounts", "attempt",
         "now",
     )
-    assert tuple(inspect.signature(H.confirmation_problems).parameters) == (
-        "confirmation", "evidence", "pre_issue", "pre_issue_evidence", "host", "attestor",
-        "confirmer", "mount_residual", "mounts", "attempt", "release_read_back_utc", "now",
-    )
-    for function in (H.pre_issue_problems, H.confirmation_problems):
-        parameters = inspect.signature(function).parameters
-        assert all(p.default is inspect.Parameter.empty for p in parameters.values())
+    assert all(p.default is inspect.Parameter.empty for p in parameters.values())
     for kind in (H.HostIdentity, H.Attestor, H.HostAttestation, H.Evidence):
         for field in dataclasses.fields(kind):
             assert field.type in ("str", "bytes")
@@ -912,7 +748,7 @@ def test_several_defects_are_all_reported() -> None:
 # --- containment -----------------------------------------------------------------------------
 
 
-def test_the_module_is_pure_mints_nothing_and_is_imported_by_nothing() -> None:
+def test_the_module_is_pure_mints_nothing_and_only_the_marker_and_its_policy_import_it() -> None:
     tree = ast.parse(MODULE.read_text(encoding="utf-8"))
     imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
@@ -932,10 +768,12 @@ def test_the_module_is_pure_mints_nothing_and_is_imported_by_nothing() -> None:
         n for n in tree.body
         if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
     ]
-    assert [n.name for n in public] == ["pre_issue_problems", "confirmation_problems"]
+    assert [n.name for n in public] == ["pre_issue_problems"]
     for relative in ("infra", "tools", "application", "adapters", "domain", "ext"):
         for path in (ROOT / relative).rglob("*.py"):
-            if path != MODULE and "__pycache__" not in path.parts:
+            marker = ROOT / "tools/rp11_activation_marker.py"
+            policy = ROOT / "tools/rp11_marker_storage_policy.py"
+            if path not in (MODULE, marker, policy) and "__pycache__" not in path.parts:
                 # Docstrings may name it; no import may.
                 found = [
                     node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))

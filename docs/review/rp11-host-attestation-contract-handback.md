@@ -4,6 +4,12 @@
 remediated. **Codex final re-review: no unresolved implementation or safety
 finding** (§5a) · inert and unwired.
 
+**Superseded in part (2026-11-30).** The owner has since decided that a release
+may not rest on undertakings alone. The post-release confirmation described here
+is removed, the pre-issue schema is `/2` and the trust model is `/3`: see the
+[activation marker handback](rp11-activation-marker-handback.md). This document
+is the record of the earlier slice.
+
 **No host was observed, no attestation or evidence exists and no gate closes.**
 `mount-residual-host-unattested` still refuses every issue, release and impact
 judgement.

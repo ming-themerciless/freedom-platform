@@ -1,33 +1,33 @@
-"""RP-11 Pass A: the shape and bindings of real-host records about the trust model.
+"""RP-11 Pass A: the shape and bindings of the pre-issue record about the trust model.
 
-**Review precursor. Not wired, not covered, not authority.** Nothing imports this
-module. It has no command line and no caller. It performs no I/O: it reads no
+**Review precursor. Not wired, not covered, not authority.** Its importers are
+the activation marker precursor, ``rp11_activation_marker``, and the storage
+policy precursor, ``rp11_marker_storage_policy``, which only unwired precursors
+import. It has no command line and no caller. It performs no I/O: it reads no
 file, clock, environment or process, and takes bytes, tables and instants as
 arguments. **It builds no record and no evidence**, and none exists. No procedure
 or collector that makes them is defined and no host was observed to write it.
 
-Two phases, because not every assumption can be observed before a release
-    The **pre-issue record** (``pre_issue_problems``) states an outcome for TM-1
-    to TM-6 and only an **undertaking** for TM-7 and TM-8. TM-7 runs until the
-    release read-back, and the bytes TM-8 protects are made and stored by then at
-    the earliest or not at all. The record has no field that can state an outcome
-    or evidence for either, so **it cannot claim TM-7 or TM-8 is met**.
+Two phases, because not every assumption can be observed before the candidate
+    The **pre-issue record** (``pre_issue_problems``, here) states an outcome for
+    TM-1 to TM-6 and only an **undertaking** for TM-7 and TM-8. TM-7 runs until
+    the end of the confirmation observation, which follows the candidate
+    read-back, and the bytes TM-8 protects are kept by then at the earliest or
+    not at all. The record has no field that can state an outcome or evidence for
+    either, so **it cannot claim TM-7 or TM-8 is met**.
 
-    The **post-release confirmation** (``confirmation_problems``) names the exact
-    pre-issue record and the release read-back instant, is observed no earlier
-    than that instant, and states TM-7 and TM-8 only. Its passing words are
-    bounded: TM-7 ``held-through-release-read-back``; TM-8
-    ``held-as-of-observation``, because TM-8 has no end. It says nothing about the
-    storage of its own bytes, which do not exist when it is observed.
+    **An undertaking activates nothing** (owner, 2026-11-30). TM-7 and TM-8 are
+    confirmed only in the activation marker, ``rp11_activation_marker``, which
+    must follow this record. The earlier post-release confirmation is gone.
 
 What a result means
-    Each function returns fixed problem codes. Empty means only that **the stated
-    bytes** are canonical, bound to the stated facts and evidence bytes, and say
-    the passing word for each assumption of that phase. It does not show that
+    ``pre_issue_problems`` returns fixed problem codes. Empty means only that
+    **the stated bytes** are canonical, bound to the stated facts and evidence
+    bytes, and say the passing word for each assumption. It does not show that
     anyone observed anything or that any host meets the trust model. It removes
-    no refusal: the issuance policy reads neither record, and
-    ``mount-residual-host-unattested`` stays. An empty pre-issue result is **not**
-    a showing of TM-1 to TM-8.
+    no refusal: the issuance policy reads no such record, and
+    ``mount-residual-host-unattested`` stays. An empty result is **not** a showing
+    of TM-1 to TM-8.
 
 What is bound, each exactly
     The trust-model version and the SHA-256 of its file, from the pins of
@@ -38,42 +38,32 @@ What is bound, each exactly
     identity and role. What the record asks TM-5 to state.
 
     **The evidence bytes.** The caller supplies the bytes themselves, exactly one
-    per observed assumption of the phase, in order. Their identity (assumption,
-    SHA-256, length) is computed here and the whole tuple is compared with the
-    record's. Absent, extra, repeated, reordered or different bytes refuse, as do
-    equal bytes offered for two assumptions or for both phases. The bytes are
-    **opaque**: no content or format is defined, so none is read.
+    per observed assumption, in order. Their identity (assumption, SHA-256,
+    length) is computed here and the whole tuple is compared with the record's.
+    Absent, extra, repeated, reordered or different bytes refuse, as do equal
+    bytes offered for two assumptions. The bytes are **opaque**: no content or
+    format is defined, so none is read.
 
     **There is no boolean**, in a document or among the arguments.
 
 Time
-    Pre-issue: attempt start <= observation start <= observation end <=
-    attestation <= now, and residual acceptance <= attestation. The residual
-    collection and the host observation must each have started no more than
-    ``MAX_ATTESTED_AGE`` before ``now``. That reuses the bound TM-7 states for the
-    snapshot of an issue; it sets no retention period.
-
-    Confirmation: the pre-issue record is judged again with the release read-back
-    instant as its ``now``, so it was attested by then and was still fresh. Then
-    release read-back <= observation start <= observation end <= attestation <=
-    now.
+    Attempt start <= observation start <= observation end <= attestation <= now,
+    and residual acceptance <= attestation. The residual collection and the host
+    observation must each have started no more than ``MAX_ATTESTED_AGE`` before
+    ``now``. That reuses the bound TM-7 states for the snapshot of an issue; it
+    sets no retention period.
 
 Not decided here
     Where records, evidence, snapshots and acceptance records are kept, who writes
-    them and for how long; which identity and role may attest or confirm; whether
-    the owner approves for each issue, and whether a digest enters the approval or
-    current record; how a host identity, an outcome, evidence or the read-back
-    instant is obtained; **whether any release may rest on an undertaking**, and
-    what follows from a confirmation that fails or is never made. The expected
-    host, attestor and confirmer are **required arguments with no default**; none
-    is preselected.
+    them and for how long (since selected, not provisioned, by
+    ``rp11_marker_storage_policy`` and TM-8 of the pinned record); which identity and role may attest; whether the owner
+    approves for each issue; how a host identity, an outcome or evidence is
+    obtained. The expected host and attestor are **required arguments with no
+    default**; none is preselected.
 
 Limits
     A digest shows consistency, not authorship, and bytes that match show nothing
-    about what they say. The read-back instant is stated: a false one is not
-    detected. The pinned TM-8 text names the snapshot and acceptance bytes only;
-    the confirmation also names the pre-issue record, which does not widen that
-    text.
+    about what they say.
 """
 
 from __future__ import annotations
@@ -96,8 +86,7 @@ from .rp11_issuance_policy import (
 )
 from .rp11_residual_acceptance import TRUST_MODEL_SHA256, TRUST_MODEL_VERSION, assess
 
-PRE_ISSUE_SCHEMA = "rp11-host-pre-issue-attestation/1"
-CONFIRMATION_SCHEMA = "rp11-host-post-release-confirmation/1"
+PRE_ISSUE_SCHEMA = "rp11-host-pre-issue-attestation/2"
 MAX_ATTESTATION = 8_192
 MAX_EVIDENCE = 65_536
 MAX_ATTESTED_AGE = MAX_APPROVAL_LIFETIME
@@ -106,7 +95,7 @@ MAX_ATTESTED_AGE = MAX_APPROVAL_LIFETIME
 ASSUMPTIONS: tuple[str, ...] = tuple(f"TM-{n}" for n in range(1, 9))
 
 #: Assumptions a pre-issue record states an outcome for, and those it can only
-#: undertake, which the post-release confirmation states. Together, ``ASSUMPTIONS``.
+#: undertake, which the activation marker confirms. Together, ``ASSUMPTIONS``.
 PRE_ISSUE_ASSUMPTIONS: tuple[str, ...] = ASSUMPTIONS[:6]
 CONFIRMED_ASSUMPTIONS: tuple[str, ...] = ASSUMPTIONS[6:]
 
@@ -118,14 +107,6 @@ OUTCOMES: tuple[str, ...] = (MET, NOT_MET, NOT_DETERMINED)
 UNDERTAKEN = "undertaken"
 NOT_UNDERTAKEN = "not-undertaken"
 UNDERTAKINGS: tuple[str, ...] = (UNDERTAKEN, NOT_UNDERTAKEN)
-
-HELD_THROUGH_READ_BACK = "held-through-release-read-back"
-HELD_AS_OF_OBSERVATION = "held-as-of-observation"
-#: The one passing word of each confirmed assumption.
-_PASSING = {"TM-7": HELD_THROUGH_READ_BACK, "TM-8": HELD_AS_OF_OBSERVATION}
-CONFIRMATION_OUTCOMES: tuple[str, ...] = (
-    HELD_THROUGH_READ_BACK, HELD_AS_OF_OBSERVATION, NOT_MET, NOT_DETERMINED,
-)
 
 #: Whether user namespaces are available to identities outside TM-1. Either may be
 #: ``met``: TM-5 does not require them to be disabled.
@@ -143,9 +124,6 @@ _COMMON_FIELDS = frozenset({
 _PRE_ISSUE_FIELDS = _COMMON_FIELDS | {
     "residual_collected_from_utc", "residual_collected_to_utc", "user_namespaces",
     "observed", "undertaken",
-}
-_CONFIRMATION_FIELDS = _COMMON_FIELDS | {
-    "pre_issue_sha256", "release_read_back_utc", "confirmed",
 }
 _HOST_FIELDS = frozenset({"nodename", "machine_id_sha256", "boot_id_sha256"})
 _ATTESTOR_FIELDS = frozenset({"identity", "role"})
@@ -172,7 +150,7 @@ class Attestor:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostAttestation:
-    """The bytes of either record and their SHA-256. **It claims nothing.**"""
+    """The bytes of a record and their SHA-256. **It claims nothing.**"""
 
     raw: bytes
     sha256: str
@@ -269,15 +247,6 @@ def _pre_issue_form(document: object) -> bool:
     )
 
 
-def _confirmation_form(document: object) -> bool:
-    return (
-        _object(document, _CONFIRMATION_FIELDS) and _common_form(document)
-        and _hex64(document["pre_issue_sha256"])
-        and _instant(document["release_read_back_utc"]) is not None
-        and _outcome_list(document["confirmed"], CONFIRMATION_OUTCOMES)
-    )
-
-
 def _read(
     attestation: HostAttestation, well_formed: Callable[[object], bool]
 ) -> tuple[dict | None, str | None]:
@@ -335,7 +304,7 @@ def _binding_problems(
     document: dict, *, schema: str, host: HostIdentity, attestor: Attestor,
     attempt: Attempt, mount_residual: MountResidualEvidence, prefix: str,
 ) -> list[str]:
-    """The values both phases bind."""
+    """The values this record and the activation marker both bind."""
     problems: list[str] = []
     if document["schema"] != schema:
         problems.append(f"{prefix}-schema")
@@ -463,82 +432,9 @@ def pre_issue_problems(
     return tuple(dict.fromkeys(problems))
 
 
-def confirmation_problems(
-    confirmation: HostAttestation | None,
-    *,
-    evidence: tuple[Evidence, ...] | None,
-    pre_issue: HostAttestation | None,
-    pre_issue_evidence: tuple[Evidence, ...] | None,
-    host: HostIdentity,
-    attestor: Attestor,
-    confirmer: Attestor,
-    mount_residual: MountResidualEvidence | None,
-    mounts: tuple[MountFacts, ...],
-    attempt: Attempt,
-    release_read_back_utc: datetime,
-    now: datetime,
-) -> tuple[str, ...]:
-    """Every way the stated post-release confirmation, or the pre-issue record it
-    follows, falls short. **Empty opens no gate**, and says nothing about anything
-    after the instants it states."""
-    prefix = "host-confirmation"
-    if not (
-        _expected(host, attestor, attempt, now)
-        and _expected(host, confirmer, attempt, now)
-        and _utc(release_read_back_utc)
-        and attempt.started_utc <= release_read_back_utc <= now
-    ):
-        return (f"{prefix}-request",)
-    # As of the read-back: a record attested later, or stale by then, refuses.
-    earlier = pre_issue_problems(
-        pre_issue, evidence=pre_issue_evidence, host=host, attestor=attestor,
-        mount_residual=mount_residual, mounts=mounts, attempt=attempt,
-        now=release_read_back_utc,
-    )
-    if earlier:
-        return (f"{prefix}-pre-issue", *earlier)
-    if confirmation is None:
-        return (f"{prefix}-missing",)
-    if type(confirmation) is not HostAttestation:
-        return (f"{prefix}-malformed",)
-    document, problem = _read(confirmation, _confirmation_form)
-    if problem is not None:
-        return (f"{prefix}-{problem}",)
-
-    problems = _binding_problems(
-        document, schema=CONFIRMATION_SCHEMA, host=host, attestor=confirmer, attempt=attempt,
-        mount_residual=mount_residual, prefix=prefix,
-    )
-    if document["pre_issue_sha256"] != pre_issue.sha256:
-        problems.append(f"{prefix}-pre-issue-identity")
-    if _instant(document["release_read_back_utc"]) != release_read_back_utc:
-        problems.append(f"{prefix}-read-back")
-    if not (
-        release_read_back_utc
-        <= _instant(document["observed_from_utc"])
-        <= _instant(document["observed_to_utc"])
-        <= _instant(document["attested_utc"])
-        <= now
-    ):
-        problems.append(f"{prefix}-order")
-    problems += _entry_problems(
-        document["confirmed"], CONFIRMED_ASSUMPTIONS, "outcome", _PASSING, "unmet", prefix,
-    )
-    late = _evidence_problems(evidence, document["confirmed"], CONFIRMED_ASSUMPTIONS, prefix)
-    problems += late
-    # Both sets passed their own checks before they are compared with each other.
-    if not late and {one.raw for one in evidence} & {one.raw for one in pre_issue_evidence}:
-        problems.append(f"{prefix}-evidence-repeated")
-    return tuple(dict.fromkeys(problems))
-
-
 __all__ = [
     "ASSUMPTIONS",
-    "CONFIRMATION_OUTCOMES",
-    "CONFIRMATION_SCHEMA",
     "CONFIRMED_ASSUMPTIONS",
-    "HELD_AS_OF_OBSERVATION",
-    "HELD_THROUGH_READ_BACK",
     "MAX_ATTESTATION",
     "MAX_ATTESTED_AGE",
     "MAX_EVIDENCE",
@@ -556,6 +452,5 @@ __all__ = [
     "Evidence",
     "HostAttestation",
     "HostIdentity",
-    "confirmation_problems",
     "pre_issue_problems",
 ]

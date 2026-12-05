@@ -198,14 +198,15 @@ the current attempt and before the lock. Missing or refused evidence refuses
 (`mount-residual-*`). **A real-host attestation of the record's assumptions is
 also required; none exists and no procedure makes one, so every issue, release
 and impact judgement refuses (`mount-residual-host-unattested`).** Its bytes and
-bindings have an inert, unwired
-[contract](rp11-host-attestation-contract-handback.md), which no judgement
-reads. It cannot state TM-7 or TM-8 as met before a release: only undertaken, then
-confirmed afterwards. Codex's final re-review of
-that contract left no unresolved implementation or safety finding
-([handback §5a](rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)).
-There is no release wiring until the owner decides whether an undertaking may
-support publication and how a failed or missing confirmation is handled. No
+bindings have inert, unwired drafts: a
+[pre-issue record](rp11-host-attestation-contract-handback.md), which can only
+undertake TM-7 and TM-8, and an
+[activation marker](rp11-activation-marker-handback.md#6a-codex-final-review)
+that confirms them (Codex final review: no unresolved finding). No policy or
+startup judgement reads either. **Owner decision,
+2026-11-30:** a release may not rest on the undertakings alone; confirmation is a
+prerequisite to activation. The issue sequence of §4 and the current approval
+code do not yet carry that rule, so **§4 is not a usable release procedure**. No
 residual is cleared, and a passing result would not by itself clear the
 checkout parent.
 
@@ -261,7 +262,11 @@ held by `capture` or any local user to delay a revocation.
 ## 4. Issuance order
 
 One attended administrator, as root. Step names are those the verifier checks.
-**Never run.** The exact system calls, their order and flags, the refusal and
+**Never run, and incomplete:** it activates by swapping the current record, with
+no confirmation before it. Under the owner's decision of 2026-11-30 it must gain
+an inactive candidate, its read-back, the confirmation and the marker publication
+([open items](rp11-activation-marker-handback.md#4-open-before-any-wiring)).
+The exact system calls, their order and flags, the refusal and
 interruption cases and the evidence each needs are the
 [rehearsal contract](rp11-issuance-rehearsal-contract.md). No shell command is
 relied on, and no executor exists.
@@ -479,11 +484,15 @@ substitute for either.
    may be accepted; the
    [implementation and trust-model record](rp11-residual-acceptance-handback.md)
    passed Codex final re-review with no unresolved finding. The real-host
-   attestation has an inert
+   attestation had an inert
    [contract](rp11-host-attestation-contract-handback.md#5a-codex-final-re-review)
-   that passed Codex final re-review with no unresolved finding; no procedure,
-   wiring or attestation exists. **Open owner decision before any release
-   wiring:** whether undertakings may support publication, and failure handling.
+   that passed Codex final re-review with no unresolved finding, and has since
+   been changed by the activation marker slice below; no procedure,
+   wiring or attestation exists. Decided by the owner (2026-11-30): undertakings
+   alone do not support a release, and without confirmation nothing is activated.
+   The inert [activation marker contract](rp11-activation-marker-handback.md#6a-codex-final-review)
+   passed Codex final review with no unresolved finding. **Open:** its retained
+   blockers, wiring items and the undecided choices listed there.
 2. ~~Choose the maximum approval lifetime.~~ Decided: 15 minutes, a start-by
    deadline (§1, §4), enforced by the inert issuance and release judgements.
    **Open:** no startup code enforces it; later wiring must supply it.

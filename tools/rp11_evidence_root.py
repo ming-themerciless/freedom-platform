@@ -19,14 +19,18 @@ What is read, and what is never read
 How it is read, and how a change is looked for
     The mechanics are the issuance observer's. Directories are opened from ``/``
     one component at a time, relative to the verified parent descriptor, never
-    following a link, and held open; facts come from the held descriptor. The
-    mount table is read to its end **twice**, once before the first directory is
-    opened and once after the last, each through a descriptor bound to the entry
-    first examined, and the two readings must be identical bytes. Last, every
-    held directory is examined again by descriptor and by name, ACL presence
+    following a link, and held open; facts come from the held descriptor. Then
+    every held directory is examined again by descriptor and by name, ACL presence
     included. The root is compared by all its metadata, so an entry added to or
     removed from it during the call shows without being listed; an ancestor by
-    identity, type, mode, owner and group.
+    identity, type, mode, owner and group. The mount table is read to its end
+    **twice**, each time through a descriptor bound to the entry first examined:
+    the first before the first directory is opened, the second as **the last
+    observation of all**, after the directory recheck and immediately before the
+    descriptors are closed. The two readings must be identical bytes, and the
+    facts returned carry the first, so a mount added at any moment between them
+    shows in the second. A second reading that cannot be made is refused as a
+    change of the table.
 
     A missing, inaccessible, linked or non-directory path, unlistable attribute
     names, an unusable mount table and anything seen to differ are **refused**
@@ -84,7 +88,11 @@ It never returns empty
 Limits
     Not an atomic snapshot: a change made and fully undone between two
     examinations, or after the last one, is not seen; nothing is held after the
-    call. Mounts are those of this process's mount namespace. That the mount
+    call. The second table reading is the last examination, so **nothing after it
+    is seen**, and each directory is last examined before it: a change to a
+    directory made after its recheck, including while the table is read, is not
+    seen unless it is a mount still present at the second reading. Mounts are
+    those of this process's mount namespace. That the mount
     table path names the real table, and that the requested directory is on any
     particular host, are the caller's statements. Capabilities, security modules,
     file attributes and non-POSIX ACLs are not looked at.
@@ -149,14 +157,17 @@ def observe_evidence_root(*, evidence_root: str, mount_table: str) -> HostFacts:
         table = _read_mount_table(mount_table)
         mounts = _mounts(table)
         _walk(held, fds, evidence_root, _SUBJECT, frozenset((evidence_root,)))
+        _recheck_directories(held)
+
+        # Keep this last: the facts returned carry the first reading's mounts, so the
+        # second must follow every other examination, immediately before the
+        # descriptors are closed. A mount added at any earlier moment is then in this
+        # table. A refusal of the reading itself is a change, never a pass.
         try:
             table_again = _read_mount_table(mount_table)
         except ObservationRefused as exc:
             raise ObservationRefused("changed", exc.subject) from None
         _require(table_again == table, "changed", "mount-table")
-
-        # Keep this last.
-        _recheck_directories(held)
     finally:
         while fds:
             _close(fds.pop())

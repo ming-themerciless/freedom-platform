@@ -8,6 +8,17 @@ Implements the observation half of
 [candidate](rp11-single-host-layout-issuance-candidate.md) §8 item 4. The
 rehearsal half was not performed.
 
+**Later change (2026-12-05):** the [late mount-table ordering slice](rp11-observer-late-mount-recheck-handback.md)
+moves the second mount table reading in `observe_issuance` and
+`observe_checkout_parent` after the final file rechecks, relisting and directory
+recheck, as the last observation. This record's statements that the table is read
+"before and after" with the file and directory rechecks last, and its R1-3 note that
+the final file recheck "follows the second mount table read", describe the earlier
+order. Codex final re-review of that slice is complete and it is accepted for its
+inert, unwired, ordering-only scope; see
+[§6 of that handback](rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+No gate is closed.
+
 ## Codex review R1 remediation (2026-11-29)
 
 Three findings, all in the observer and its test file. Scope is unchanged: still

@@ -57,16 +57,29 @@ Refused or reported
 How a change is looked for
     Directories are opened from ``/`` one component at a time, relative to the
     verified parent descriptor, never following a link, and held open. The files
-    are read twice and the two readings compared. The mount table is read before
-    and after, each time through a descriptor bound to the entry first examined
-    and with its name rechecked after the read. Last, every file is opened again
+    are read twice and the two readings compared. Then every file is opened again
     without following a link and compared by descriptor and name, ACL presence
-    included, and every directory binding is examined again.
+    included, the checkout parent is listed again, and every directory binding is
+    examined again. The mount table is read twice, each time through a descriptor
+    bound to the entry first examined and with its name rechecked after the read:
+    the first after the directories are held (``observe_issuance``: after every
+    walk; ``observe_checkout_parent``: after the parent's walk), before anything is
+    listed or read, and the second as **the last observation of all**, after every
+    file recheck, listing, relisting and directory recheck and immediately before
+    the descriptors are closed. The readings must be identical bytes, and the facts
+    returned carry the first, so a mount added at any moment between them shows in
+    the second. A second reading that cannot be made is refused as a change of the
+    table.
 
 Limits
     Not an atomic snapshot: a change made and fully undone between two
     examinations, or one that leaves the compared metadata and bytes identical,
-    is not seen. Mounts are those of this process's mount namespace, as of the
+    is not seen. The second table reading is the last examination, so **nothing
+    after it is seen**, and every file, listing and directory is last examined
+    before it: a change to one of them made after its final recheck, including
+    while the table is read, is not seen unless it is a mount still present at the
+    second reading. A mount gone again before the first reading is not seen in it.
+    Mounts are those of this process's mount namespace, as of the
     reads; the rest of what a table cannot show is the policy's
     ``MOUNT_RESIDUALS``. The mount table path's parent directories are followed
     (``/proc/self`` is a link), and that it names the real table is the caller's
@@ -641,16 +654,19 @@ def observe_issuance(request: ObservationRequest) -> Observation:
         _require(again.staged == files.staged, "changed", "staged-record")
         _relist(parent_fd, parent, entries)
 
+        _recheck_files(keeper_fd, bundle_fd, files)
+        _relist(parent_fd, parent, entries)
+        _recheck_directories(held)
+
+        # Keep this last: the facts returned carry the first reading's mounts, so the
+        # second must follow every other examination, immediately before the
+        # descriptors are closed. A mount added at any earlier moment is then in this
+        # table. A refusal of the reading itself is a change, never a pass.
         try:
             table_again = _read_mount_table(request.mount_table)
         except ObservationRefused as exc:
             raise ObservationRefused("changed", exc.subject) from None
         _require(table_again == table, "changed", "mount-table")
-
-        # Keep these last.
-        _recheck_files(keeper_fd, bundle_fd, files)
-        _relist(parent_fd, parent, entries)
-        _recheck_directories(held)
     finally:
         while fds:
             _close(fds.pop())
@@ -695,15 +711,18 @@ def observe_checkout_parent(request: CheckoutRequest) -> HostFacts:
                 if exc.reason != "missing":
                     raise
                 raise ObservationRefused("changed", exc.subject) from None
+        _relist(parent_fd, parent, entries)
+        _recheck_directories(held)
+
+        # Keep this last: the facts returned carry the first reading's mounts, so the
+        # second must follow every other examination, immediately before the
+        # descriptors are closed. A mount added at any earlier moment is then in this
+        # table. A refusal of the reading itself is a change, never a pass.
         try:
             table_again = _read_mount_table(request.mount_table)
         except ObservationRefused as exc:
             raise ObservationRefused("changed", exc.subject) from None
         _require(table_again == table, "changed", "mount-table")
-
-        # Keep these last.
-        _relist(parent_fd, parent, entries)
-        _recheck_directories(held)
     finally:
         while fds:
             _close(fds.pop())

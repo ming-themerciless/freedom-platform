@@ -431,7 +431,7 @@ def test_nothing_below_the_root_is_listed_examined_opened_or_read(
     assert read_from
 
 
-def test_the_table_is_read_twice_around_the_directories(world: World, monkeypatch) -> None:
+def test_the_table_is_read_first_and_last_around_the_directories(world: World, monkeypatch) -> None:
     order: list[str] = []
     for name in ("_read_mount_table", "_walk", "_recheck_directories"):
         real = getattr(E, name)
@@ -442,8 +442,9 @@ def test_the_table_is_read_twice_around_the_directories(world: World, monkeypatc
 
         monkeypatch.setattr(E, name, spy)
     world.observe()
+    # The second reading is the last observation (see the late-ordering tests).
     assert order == [
-        "_read_mount_table", "_walk", "_read_mount_table", "_recheck_directories"
+        "_read_mount_table", "_walk", "_recheck_directories", "_read_mount_table"
     ]
 
 
@@ -723,9 +724,219 @@ def test_a_table_swapped_before_the_second_reading_is_refused(
     assert done
 
 
-def test_a_change_after_the_second_table_reading_is_refused(
+# --- the second table reading is the last observation -----------------------------------
+
+#: Every moment from the walk's end to the second reading. The reading follows all of
+#: them: it is the last observation, immediately before the descriptors are closed.
+LATE_PHASES = [
+    "after-walk", "before-directory-recheck", "during-directory-recheck",
+    "after-directory-recheck",
+]
+
+
+def at_phase(monkeypatch, phase: str, action) -> list[bool]:
+    """Run ``action`` once, at one late moment of the observation."""
+    done: list[bool] = []
+
+    def run() -> None:
+        action()
+        done.append(True)
+
+    if phase == "after-walk":
+        real = E._walk
+
+        def walking(*args):
+            real(*args)
+            run()
+
+        monkeypatch.setattr(E, "_walk", walking)
+        return done
+    real_recheck, state = E._recheck_directories, {"inside": False, "acted": False}
+
+    def rechecking(*args):
+        if phase == "before-directory-recheck":
+            run()
+        state["inside"] = True
+        try:
+            result = real_recheck(*args)
+        finally:
+            state["inside"] = False
+        if phase == "after-directory-recheck":
+            run()
+        return result
+
+    monkeypatch.setattr(E, "_recheck_directories", rechecking)
+    if phase == "during-directory-recheck":
+        real_acl = O._posix_acl
+
+        def examining(fd, subject):
+            result = real_acl(fd, subject)
+            if state["inside"] and not state["acted"]:
+                state["acted"] = True
+                run()
+            return result
+
+        monkeypatch.setattr(O, "_posix_acl", examining)
+    return done
+
+
+def add_mount(world: World, point: str) -> None:
+    text = world.table.read_text()
+    world.table.write_text(text + f"99 25 8:9 / {point} rw - ext4 /dev/x rw\n")
+
+
+def rewrite_table(world: World, old: str, new: str) -> None:
+    world.table.write_text(world.table.read_text().replace(old, new))
+
+
+def replace_table(world: World) -> None:
+    """A different regular file, with the same bytes, under the same name."""
+    incoming = world.table.with_name("incoming")
+    incoming.write_bytes(world.table.read_bytes())
+    incoming.rename(world.table)
+
+
+def remove_table(world: World) -> None:
+    world.table.rename(world.table.with_name("old-table"))
+
+
+def link_table(world: World) -> None:
+    remove_table(world)
+    world.table.symlink_to(world.table.with_name("old-table"))
+
+
+def directory_for_table(world: World) -> None:
+    world.table.unlink()
+    world.table.mkdir()
+
+
+#: What the table may become that the second reading refuses: other bytes (a mount at,
+#: under and above each protected subject and elsewhere, among others), or a table that
+#: cannot be read. A new file with the same bytes is neither; see the control below.
+TABLE_CHANGES = {
+    "mount-at-the-root": lambda w: add_mount(w, str(w.root)),
+    "mount-under-the-root": lambda w: add_mount(w, f"{w.root}/new"),
+    "mount-on-a-set-inside-the-root": lambda w: add_mount(w, f"{w.root}/synthetic-set"),
+    "mount-on-the-ancestor": lambda w: add_mount(w, str(w.above)),
+    "mount-elsewhere": lambda w: add_mount(w, "/mnt"),
+    "idmapped": lambda w: rewrite_table(w, "rw,relatime", "rw,idmapped"),
+    "propagation": lambda w: rewrite_table(w, "shared:1", "shared:2"),
+    "empty": lambda w: w.table.write_text(""),
+    "unparsable": lambda w: w.table.write_text("garbage\n"),
+    "oversize": lambda w: w.table.write_bytes(b"x" * (O.MOUNT_TABLE_LIMIT + 1)),
+    "removed": remove_table,
+    "linked": link_table,
+    "directory": directory_for_table,
+}
+
+
+@pytest.mark.parametrize("change", sorted(TABLE_CHANGES))
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_a_mount_table_change_at_any_late_phase_is_refused(
+    world: World, monkeypatch, phase, change
+) -> None:
+    """Whatever the second reading finds, or fails to read, is a change of the table,
+    and nothing is returned. A mount at or under a protected subject is no exception."""
+    done = at_phase(monkeypatch, phase, lambda: TABLE_CHANGES[change](world))
+    before = len(os.listdir("/proc/self/fd"))
+    refused(world, "changed", "mount-table")
+    assert done and len(os.listdir("/proc/self/fd")) == before
+
+
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_an_unchanged_table_at_any_late_phase_is_accepted(
+    world: World, monkeypatch, phase
+) -> None:
+    """The control: the same hooks, with nothing changed, observe the same facts."""
+    expected = world.observe()
+    done = at_phase(monkeypatch, phase, lambda: None)
+    assert world.observe() == expected
+    assert done
+
+
+@pytest.mark.parametrize("phase", LATE_PHASES)
+def test_a_same_bytes_new_table_file_between_the_readings_is_not_detected(
+    world: World, monkeypatch, phase
+) -> None:
+    """A stated limit: the two readings are compared as bytes, and each binds the
+    file's identity only within itself. Another object with the same bytes, put under
+    the name after the first reading and before the second, observes the same facts."""
+    expected = world.observe()
+    before = world.table.stat().st_ino, world.table.read_bytes()
+    done = at_phase(monkeypatch, phase, lambda: replace_table(world))
+    assert world.observe() == expected
+    assert done
+    assert world.table.stat().st_ino != before[0]
+    assert world.table.read_bytes() == before[1]
+
+
+def test_the_second_table_reading_is_the_last_observation(world: World, monkeypatch) -> None:
+    """After the second reading nothing is walked, rechecked, opened, read, examined,
+    listed or attributed: the only things left are closing the descriptors and
+    returning."""
+    after: list[str] = []
+    state = {"second": False}
+    real_read, reads = E._read_mount_table, []
+
+    def reading(path):
+        reads.append(1)
+        result = real_read(path)
+        state["second"] = len(reads) == 2
+        return result
+
+    monkeypatch.setattr(E, "_read_mount_table", reading)
+    for name in ("_walk", "_recheck_directories"):
+        real = getattr(E, name)
+
+        def spy(*args, real=real, name=name):
+            if state["second"]:
+                after.append(name)
+            return real(*args)
+
+        monkeypatch.setattr(E, name, spy)
+    for name in (
+        "stat", "lstat", "fstat", "open", "read", "pread", "listxattr", "getxattr", "scandir",
+        "listdir", "readlink", "access", "statvfs", "fstatvfs", "walk",
+    ):
+        real_os = getattr(os, name)
+
+        def spy_os(*args, real=real_os, name=name, **kwargs):
+            if state["second"]:
+                after.append(f"os.{name}")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(os, name, spy_os)
+    real_builtin_open = builtins.open
+
+    def spy_builtin(*args, **kwargs):
+        if state["second"]:
+            after.append("open")
+        return real_builtin_open(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", spy_builtin)
+    descriptors = len(os.listdir("/proc/self/fd"))
+    world.observe()
+    monkeypatch.undo()
+    assert len(reads) == 2 and state["second"]
+    assert after == []
+    assert len(os.listdir("/proc/self/fd")) == descriptors
+
+
+def test_a_second_reading_that_cannot_be_made_is_a_table_change_not_a_pass(
     world: World, monkeypatch
 ) -> None:
+    """Fail closed: the second reading's own refusal (``missing`` here) is reported as
+    ``changed`` on the table, and never as a pass or as its own reason."""
+    done = at_phase(monkeypatch, "after-directory-recheck", world.table.unlink)
+    with pytest.raises(O.ObservationRefused) as caught:
+        world.observe()
+    assert (caught.value.reason, caught.value.subject) == ("changed", "mount-table")
+    assert done
+
+
+def test_a_mount_after_the_second_reading_is_not_seen(world: World, monkeypatch) -> None:
+    """A stated limit: nothing is examined after the last reading, so a mount made
+    in the time left is in neither the table compared nor the facts returned."""
     calls: list[int] = []
     real = E._read_mount_table
 
@@ -733,12 +944,36 @@ def test_a_change_after_the_second_table_reading_is_refused(
         data = real(path)
         calls.append(1)
         if len(calls) == 2:
-            os.chmod(world.root, 0o755)
+            add_mount(world, f"{world.root}/new")
         return data
 
     monkeypatch.setattr(E, "_read_mount_table", reading)
-    refused(world, "changed")
+    found = world.observe()
     assert len(calls) == 2
+    assert [m.point for m in found.mounts] == ["/"]
+
+
+def test_a_directory_change_after_its_final_recheck_is_not_seen(
+    world: World, monkeypatch
+) -> None:
+    """The other side of the same limit: the directories are last examined before the
+    second reading, so a change made while the table is read goes unseen. That is the
+    price of the table being last, and the module states it."""
+    done = at_phase(monkeypatch, "after-directory-recheck", lambda: os.chmod(world.root, 0o755))
+    found = world.observe()
+    assert done
+    assert stat.S_IMODE(found.directories[-1].mode) == 0o700
+
+
+@pytest.mark.parametrize("change", sorted(CHANGES))
+@pytest.mark.parametrize("phase", ["before-directory-recheck", "during-directory-recheck"])
+def test_a_directory_change_before_or_during_the_final_recheck_is_still_refused(
+    world: World, monkeypatch, phase, change
+) -> None:
+    """Putting the table reading after the recheck costs the recheck nothing."""
+    done = at_phase(monkeypatch, phase, lambda: CHANGES[change](world))
+    refused(world, "changed")
+    assert done
 
 
 @pytest.mark.parametrize(

@@ -27,6 +27,30 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
+**Observer late mount-table ordering hardening (2026-12-05; Codex R1 remediated; final
+re-review complete, accepted for this inert slice).** The second mount-table reading and byte-identity
+check are now the last observation in the inert, unwired `observe_evidence_root`,
+`observe_issuance` and `observe_checkout_parent`, after every final file, listing and
+directory recheck and immediately before the descriptors are closed; the first reading,
+facts, judgement, records, pins, blockers and wiring are unchanged, and an unreadable
+second reading is still `changed: mount-table`. Stated trade-off: nothing after the last
+reading is seen, and a change made after its own final recheck, including while the
+table is read, is seen only if it is a mount still present then. Codex R1 ran the two
+focused modules: **1,156 passed, 41 failed**, both findings test defects, remediated in
+tests and documents; at remediation time no result existed for the remediated tree
+(superseded below).
+**Final Codex disposition: no unresolved implementation, safety, security or
+documentation finding within this inert, unwired, ordering-only slice; accepted for
+this slice only.** Codex's post-R1-remediation results (local, unprivileged,
+`TEST_DATABASE_URL` unset, synthetic only; selections overlap): focused modules
+**1,197 passed**, related 13-module selection **5,424 passed**, scope selection **691
+passed**, each with 0 failed and 0 skipped; hook guards all 40 passed; `git diff
+--check` clean on tracked files. The quota-hit diagnostic and one interrupted
+aggregate are invalid non-evidence. No canonical suite and no host run. All gates and
+`HOST_UNATTESTED` remain; no host act; uncommitted. No review is outstanding for this
+slice, and its acceptance authorizes no wiring, provisioning or host act.
+[Handback §6](../review/rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+
 **Evidence set observer precursor (2026-12-04; Codex R1 remediated; R2 re-review complete, accepted for this inert slice).** Claude
 added the inert, unwired, read-only `tools/rp11_evidence_set.py`: for one set named
 by exact activation and attempt ids under the fixed

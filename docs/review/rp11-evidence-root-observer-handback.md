@@ -13,6 +13,15 @@ recorded; that review did not cover version 4.
 adds an unwired observer and judge of one selected set, which is now this module's
 one importer. The root-only judgement is unchanged.
 
+*Later change, 2026-12-05:* the [late mount-table ordering slice](rp11-observer-late-mount-recheck-handback.md)
+moves the second table reading after the directory recheck, as the last observation.
+Statements below that the table is read "before the first directory is opened and
+once after the last" and that the directories are rechecked "last" describe the
+earlier order; the slice supersedes them. Codex final re-review of it is complete
+and the slice is accepted for its inert, unwired, ordering-only scope; see
+[§6 of that handback](rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+No gate is closed.
+
 **Nothing is provisioned, written, published or contacted.** The selected
 `/var/lib/fb-rp11-activation-evidence` was not opened and no real mount table was
 given to the new observer. `oracle-test` was not used. No gate closes.

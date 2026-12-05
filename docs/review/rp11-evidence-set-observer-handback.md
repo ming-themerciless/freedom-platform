@@ -388,6 +388,14 @@ rechecks (§6, not changed). Their late mount-table recheck ordering is an expli
 out-of-scope item for a future review of those modules. It is not an unresolved
 defect in this slice.
 
+*Later change, 2026-12-05:* the out-of-scope item above is taken up by the
+[late mount-table ordering slice](rp11-observer-late-mount-recheck-handback.md),
+which gives the evidence root and issuance observers the same final ordering. This
+module and its disposition are unchanged. Codex final re-review of that slice is
+complete and it is accepted for its inert, unwired, ordering-only scope; see
+[§6 of that handback](rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+No gate is closed.
+
 **Not exercised:** the canonical bot, web and Foundry suites; any run on
 `oracle-test`; effective uid 0, a real root-owned set, the real mount table and a
 real device node (§2 item 8).

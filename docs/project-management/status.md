@@ -1,5 +1,45 @@
 # Project status
 
+## RP-11 observer late mount-table ordering — 2026-12-05
+
+**Hardening (2026-12-05; Codex R1 remediated; final re-review complete, accepted for this inert slice).** The second mount-table
+reading and byte-identity check are now the last observation in the inert, unwired
+`observe_evidence_root`, `observe_issuance` and `observe_checkout_parent`, after every
+final file, listing and directory recheck and immediately before the descriptors are
+closed; the first reading, facts, judgement, records, pins, blockers and wiring are
+unchanged, and an unreadable second reading is still `changed: mount-table`. Stated
+trade-off: nothing after the last reading is seen, and a change made after its own
+final recheck, including while the table is read, is seen only if it is a mount still
+present then. Codex R1 ran the two focused modules: **1,156 passed, 41 failed** (a later
+diagnostic run hit the temporary filesystem quota and is invalid). Both findings are
+test defects, remediated in tests and documents; `pytest`, the hook guards and `git
+diff --check` were held afterwards, so no result then existed for the remediated tree
+(at remediation time; superseded below). This slice supersedes the "out-of-scope
+future review item" in the section below.
+**Final Codex disposition (re-review): no unresolved implementation, safety, security
+or documentation finding within this inert, unwired, ordering-only slice; accepted for
+this slice only.** R1-1 and R1-2 are resolved. Codex inspected all three call
+sequences and the remediated tests: the second reading is the last filesystem
+observation in all three functions; the across-read comparison remains bytes-only and
+within-read path binding remains; the after-final-read window and the trade-off above
+are truthful. Codex's independent results on the post-R1-remediation tree, preceding
+this documentation-only update (local, unprivileged, `TEST_DATABASE_URL` unset,
+synthetic trees and tables only; selections overlap): two focused modules **1,197
+passed** in 5.55s, 0 failed, 0 skipped; related 13-module semantic selection **5,424
+passed** in 24.94s, 0 failed, 0 skipped; scope selection (static assets, filesystem
+layout, A-3 projection, cleanup, current approval) **691 passed** in 2.14s, 0 failed,
+0 skipped; `.claude/hooks/test_guards.py` all 40 passed (26 refused, 14 allowed);
+`git diff --check` clean on tracked files. The failed R1 run stays as history; the
+quota-hit diagnostic and one interrupted aggregate are invalid non-evidence. Codex
+removed only its exact disposable base temporary directories after each quota
+incident; the final runs retained failed tests' directories only and their exact base
+temporary directories were removed. No canonical suite and no `oracle-test` or host
+run. Trust model `/5`, pins, facts, judgements, schemas, blockers, paths,
+authorization and wiring are unchanged; every gate and `HOST_UNATTESTED` remain. No
+source acquisition, host contact, provisioning, real record or identity, A-2/AUTH,
+SA-2, service, `run_pass_a`, rehearsal, staging or production; uncommitted.
+[Handback §6](../review/rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+
 ## RP-11 evidence set observer precursor — 2026-12-04
 
 **Evidence set observer precursor (2026-12-04; Codex R1 remediated; R2 re-review complete, accepted for this inert slice).** Claude

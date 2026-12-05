@@ -18,6 +18,13 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
+**Latest slice (2026-12-05): observer late mount-table ordering hardening.** Inert,
+unwired, uncommitted. Codex R1 **failed** (1,156 passed, 41 failed; test defects) and
+was remediated in tests and documents; **Codex final re-review complete, no unresolved
+finding, accepted for this inert slice only** (focused modules 1,197 passed). All
+gates and `HOST_UNATTESTED` remain. See *Immediate next action* below and the
+[handback](rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
+
 **Two owner decisions (recorded 2026-11-29; Codex final re-review complete).**
 Codex R1 (blocking) found that the change log claimed two guard tests that did
 not exist. Claude added them on 2026-11-30, in
@@ -327,6 +334,67 @@ Claude session could not reach `oracle-test` (documented sandbox SSH artifact), 
 parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
+
+**Observer late mount-table ordering hardening (2026-12-05; Codex R1 remediated; final
+re-review complete, accepted for this inert slice).** Claude moved the second mount-table reading and byte-identity check to be
+the **last observation** in `observe_evidence_root`, `observe_issuance` and
+`observe_checkout_parent`: after every final file recheck, listing and relisting, and
+directory descriptor, name and ACL recheck, immediately before the descriptors are
+closed, as in the evidence set observer. The first reading, facts, judgement, caps,
+paths, refusal codes, trust model `/5` and its pin, blockers and wiring are unchanged,
+and a second reading that cannot be made is still refused as `changed: mount-table`.
+**Stated trade-off:** nothing after the last reading is seen, and a change to a file,
+listing or directory made after its own final recheck, including while the table is
+read, is no longer seen unless it is a mount still present then. Synthetic tests cover
+every late phase against mounts at and under protected subjects, unchanged controls,
+nothing examined after the second reading, order and both limits; existing tests that
+injected a change at the second reading were retargeted to the rechecks that now
+follow it. The implementation session could run no `pytest`.
+**Codex R1 failed:** the two focused observer modules, local, `TEST_DATABASE_URL`
+unset, gave **1,156 passed, 41 failed** in 6.22s (a later diagnostic run hit the
+temporary filesystem quota and is invalid). Both findings are test defects.
+**R1-1** (29 cases: 4 evidence root, 25 issuance): the refusal matrices expected a
+same-bytes new table file between the two completed readings to be refused; the
+contract compares bytes across readings and binds identity only within each. The case
+is removed and replaced by an explicit not-detected control at the same phases; the
+intra-reading swap and binding tests are unchanged, and no cross-reading identity
+policy was added. **R1-2** (12 cases): a final `_relist` call count of 1 is brittle
+under the new order; it is replaced by a one-shot proof of injection at the first
+relisting, with each expected refusal unchanged. No file under `tools/` changed in the
+remediation. **Not run after remediation (at remediation time; superseded by the final
+disposition below):** `pytest`, the hook guards and `git diff --check` were each held
+for approval, so no result then existed for the remediated tree, and Codex was asked
+to execute them ([handback §4](rp11-observer-late-mount-recheck-handback.md#4-verification)).
+*(Re-review was pending when written.)* This slice supersedes the "out-of-scope future
+review item" below.
+**Final Codex disposition (re-review): no unresolved implementation, safety, security
+or documentation finding within this inert, unwired, ordering-only slice; accepted for
+this slice only.** R1-1 and R1-2 are resolved. Codex inspected all three call
+sequences and the remediated tests: the second mount-table reading is the last
+filesystem observation in all three functions; the comparison across readings remains
+bytes-only and path binding within each reading remains; the stated after-final-read
+window and the trade-off for an object changed after its own recheck are truthful.
+Codex's independent results on the post-R1-remediation tree, preceding this
+documentation-only update (local, unprivileged, `TEST_DATABASE_URL` unset, synthetic
+trees and tables only; selections overlap): the focused modules
+`tests/test_rp11_evidence_root.py` and `tests/test_rp11_issuance_observer.py`
+**1,197 passed** in 5.55s, 0 failed, 0 skipped; the related 13-module semantic
+selection of handback §4.3 **5,424 passed** in 24.94s, 0 failed, 0 skipped; scope
+selection (static assets, filesystem layout, A-3 projection, cleanup, current
+approval) **691 passed** in 2.14s, 0 failed, 0 skipped;
+`.claude/hooks/test_guards.py` all 40 cases passed (26 refused, 14 allowed);
+`git diff --check` clean on tracked files. **Preserved history:** the failed R1 run
+(1,156 passed, 41 failed in 6.22s); the later quota-hit diagnostic and one interrupted
+aggregate are invalid non-evidence. After each quota incident Codex removed only its
+exact disposable base temporary directories; the final runs retained failed tests'
+directories only, and their exact base temporary directories were removed. No
+canonical suite and no `oracle-test` or host run. Trust model `/5`, pins, facts,
+judgements, schemas, blockers, paths, authorization and wiring are unchanged; **every
+gate and `HOST_UNATTESTED` remain.** No source acquisition, host contact,
+provisioning, real record or identity, A-2/AUTH, SA-2, service, `run_pass_a`,
+rehearsal, staging or production activity occurred; uncommitted. No review is
+outstanding for this slice; the acceptance authorizes no wiring, provisioning or host
+act. [Handback §6](rp11-observer-late-mount-recheck-handback.md#6-codex-final-re-review-and-disposition-2026-12-05).
 
 **Evidence set observer precursor (2026-12-04; Codex R1 remediated; R2 re-review complete, accepted for this inert slice).** Claude
 added the inert, unwired, read-only `tools/rp11_evidence_set.py`: for one set named

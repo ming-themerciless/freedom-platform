@@ -449,6 +449,26 @@ def test_residual_evidence_naming_version_6_is_refused_before_the_record_is_read
     )
 
 
+#: Version 7 as it was pinned until 2026-12-06 (the retained-activation set review).
+VERSION_7 = {
+    "trust_model_version": "rp11-mount-residual-trust-model/7",
+    "trust_model_sha256": "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2",
+}
+
+
+def test_a_current_schema_record_naming_version_7_is_refused() -> None:
+    assert edited(lambda changed: changed.update(VERSION_7)) == ("host-attestation-model",)
+
+
+def test_residual_evidence_naming_version_7_is_refused_before_the_record_is_read() -> None:
+    acceptance = canonical({**json.loads(RESIDUAL.acceptance), **VERSION_7})
+    old = dataclasses.replace(RESIDUAL, acceptance=acceptance, acceptance_sha256=sha(acceptance))
+    stated = {**document(), **VERSION_7, "acceptance_sha256": sha(acceptance)}
+    assert judge(attestation(canonical(stated)), mount_residual=old) == (
+        "mount-residual-trust-model",
+    )
+
+
 def test_the_earlier_single_record_is_not_accepted() -> None:
     old = {
         **{k: v for k, v in document().items() if k not in ("observed", "undertaken")},

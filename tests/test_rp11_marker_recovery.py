@@ -39,10 +39,12 @@ from tests.test_rp11_activation_marker import (
     pin_version_4,
     pin_version_5,
     pin_version_6,
+    pin_version_7,
     under_version_3,
     under_version_4,
     under_version_5,
     under_version_6,
+    under_version_7,
 )
 from tests.test_rp11_issuance_policy import EXPIRES, attempt
 from tests.test_rp11_marker_publication import (
@@ -513,8 +515,9 @@ def test_a_marker_naming_the_wrong_digest_needs_manual_recovery(published_reader
 @pytest.mark.parametrize(
     ("under", "pin"),
     [(under_version_3, pin_version_3), (under_version_4, pin_version_4),
-     (under_version_5, pin_version_5), (under_version_6, pin_version_6)],
-    ids=["version-3", "version-4", "version-5", "version-6"],
+     (under_version_5, pin_version_5), (under_version_6, pin_version_6),
+     (under_version_7, pin_version_7)],
+    ids=["version-3", "version-4", "version-5", "version-6", "version-7"],
 )
 def test_a_marker_left_under_a_superseded_trust_model_needs_manual_recovery(
     made: Setup, monkeypatch, under, pin, layers, expected

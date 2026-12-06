@@ -30,7 +30,7 @@ Time, and what the activation act is
     attempt start <= candidate read-back <= observation start <= observation end
     <= attestation <= ``now`` < candidate expiry. **TM-7 ends at the observation
     end**, the last observation before the marker (trust-model record version 3,
-    unchanged in the pinned version 7). A record naming version 3, 4, 5 or 6 is
+    unchanged in the pinned version 8). A record naming version 3, 4, 5, 6 or 7 is
     refused.
     The act of activation is the trusted, atomic publication of the marker bytes,
     **which this module does not perform, observe or define**; the unwired

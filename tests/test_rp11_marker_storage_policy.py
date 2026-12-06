@@ -30,10 +30,12 @@ from tests.test_rp11_activation_marker import (
     pin_version_4,
     pin_version_5,
     pin_version_6,
+    pin_version_7,
     under_version_3,
     under_version_4,
     under_version_5,
     under_version_6,
+    under_version_7,
 )
 from tests.test_rp11_host_attestation_contract import (
     EVIDENCE,
@@ -466,8 +468,9 @@ def version_3_set(layers: int, under=under_version_3) -> tuple[dict[str, bytes],
 )
 @pytest.mark.parametrize("judgement", [retained, pre_publication])
 @pytest.mark.parametrize(
-    "under", [under_version_3, under_version_4, under_version_5, under_version_6],
-    ids=["version-3", "version-4", "version-5", "version-6"],
+    "under",
+    [under_version_3, under_version_4, under_version_5, under_version_6, under_version_7],
+    ids=["version-3", "version-4", "version-5", "version-6", "version-7"],
 )
 def test_a_set_naming_a_superseded_trust_model_is_refused(
     judgement, under, layers, expected
@@ -480,8 +483,9 @@ def test_a_set_naming_a_superseded_trust_model_is_refused(
 @pytest.mark.parametrize(
     ("under", "pin"),
     [(under_version_3, pin_version_3), (under_version_4, pin_version_4),
-     (under_version_5, pin_version_5), (under_version_6, pin_version_6)],
-    ids=["version-3", "version-4", "version-5", "version-6"],
+     (under_version_5, pin_version_5), (under_version_6, pin_version_6),
+     (under_version_7, pin_version_7)],
+    ids=["version-3", "version-4", "version-5", "version-6", "version-7"],
 )
 def test_a_superseded_set_differs_in_the_pin_alone(judgement, monkeypatch, under, pin) -> None:
     files, marker = version_3_set(3, under)

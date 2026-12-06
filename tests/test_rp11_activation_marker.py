@@ -460,6 +460,15 @@ VERSION_6 = (
 )
 
 
+#: Version 7 of the trust-model record, as it was pinned until 2026-12-06. It said the
+#: pre-publication set review is the content load's only caller, which the
+#: retained-activation set review made untrue; version 8 states it.
+VERSION_7 = (
+    "rp11-mount-residual-trust-model/7",
+    "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2",
+)
+
+
 def under_version_3(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
     """``(residual evidence, pre-issue record, marker)`` with the oldest ``layers``
     of the chain naming version 3 and every digest that binds them restated, so
@@ -510,6 +519,13 @@ def under_version_6(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, la
     """As ``under_version_3``, for the superseded version 6."""
     return under_version(
         VERSION_6, residual=residual, pre_issue=pre_issue, marker=marker, layers=layers
+    )
+
+
+def under_version_7(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
+    """As ``under_version_3``, for the superseded version 7."""
+    return under_version(
+        VERSION_7, residual=residual, pre_issue=pre_issue, marker=marker, layers=layers
     )
 
 
@@ -614,6 +630,30 @@ def test_a_record_naming_version_6_is_refused_at_every_layer(layers, expected) -
 def test_the_version_6_chain_is_otherwise_consistent(monkeypatch) -> None:
     residual_, pre_issue, marker = under_version_6()
     pin_version_6(monkeypatch)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
+
+
+def pin_version_7(monkeypatch) -> None:
+    """The control: the pin as it was before the retained set review."""
+    pin_version(monkeypatch, VERSION_7)
+
+
+@pytest.mark.parametrize(
+    ("layers", "expected"),
+    [
+        (3, ("activation-marker-pre-issue", "mount-residual-trust-model")),
+        (2, ("activation-marker-pre-issue", "host-attestation-model")),
+        (1, ("activation-marker-model",)),
+    ],
+)
+def test_a_record_naming_version_7_is_refused_at_every_layer(layers, expected) -> None:
+    residual_, pre_issue, marker = under_version_7(layers=layers)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == expected
+
+
+def test_the_version_7_chain_is_otherwise_consistent(monkeypatch) -> None:
+    residual_, pre_issue, marker = under_version_7()
+    pin_version_7(monkeypatch)
     assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
 
 
@@ -819,7 +859,7 @@ def test_several_defects_are_all_reported() -> None:
 
 
 def test_the_pinned_record_ends_tm_7_before_the_marker() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/7"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/8"
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == R.TRUST_MODEL_SHA256
     text = " ".join(raw.decode("utf-8").split())

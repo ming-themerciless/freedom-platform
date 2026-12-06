@@ -1763,8 +1763,9 @@ def test_loading_verifies_nothing_and_removes_no_blocker(loadable: World, monkey
         "_manifest", "parse_canonical", "_sha", "set_identity",
     ):
         monkeypatch.setattr(S, name, forbidden)
-    # The review's own binding of the policy, which neither operation here reaches.
+    # The reviews' own bindings of the policy, which neither operation here reaches.
     monkeypatch.setattr(H, "pre_publication_problems", forbidden)
+    monkeypatch.setattr(H, "retained_activation_problems", forbidden)
     monkeypatch.setattr(hashlib, "sha256", forbidden)
     load()
     assert judged(loadable.observe()) == BLOCKERS == H.BLOCKERS
@@ -2842,38 +2843,54 @@ class FileLike(S.EvidenceFile):
     pass
 
 
-def hand_built(**changes) -> H.PrePublicationSetReview:
-    return H.PrePublicationSetReview(
-        **{"directory_name": V.NAME, "files": BUNDLE, "problems": (), **changes}
-    )
+def hand_built(kind: type = H.PrePublicationSetReview, **changes):
+    return kind(**{"directory_name": V.NAME, "files": BUNDLE, "problems": (), **changes})
+
+
+#: Each review type and the code its construction refuses with.
+REVIEW_TYPES = [
+    (H.PrePublicationSetReview, "set-review"),
+    (H.RetainedActivationSetReview, "retained-set-review"),
+]
 
 
 def with_first(**changes) -> tuple:
     return (dataclasses.replace(BUNDLE[0], **changes), *BUNDLE[1:])
 
 
-def test_a_review_is_a_closed_immutable_value() -> None:
-    fields = dataclasses.fields(H.PrePublicationSetReview)
+@pytest.mark.parametrize(("kind", "_code"), REVIEW_TYPES)
+def test_a_review_is_a_closed_immutable_value(kind, _code) -> None:
+    fields = dataclasses.fields(kind)
     assert [f.name for f in fields] == ["directory_name", "files", "problems"]
     assert all(f.default is dataclasses.MISSING for f in fields)
-    made = hand_built()
+    made = hand_built(kind)
     assert not hasattr(made, "__dict__") and made.files is BUNDLE
     for name in ("directory_name", "files", "problems"):
         with pytest.raises(dataclasses.FrozenInstanceError):
             setattr(made, name, None)
     with pytest.raises(TypeError):
-        H.PrePublicationSetReview(V.NAME, BUNDLE, ())
+        kind(V.NAME, BUNDLE, ())
     with pytest.raises(TypeError):
-        hand_built(standing_blockers=())
+        hand_built(kind, standing_blockers=())
 
 
+def test_the_two_review_types_are_distinct() -> None:
+    """Neither is, or passes for, the other."""
+    first, second = (kind for kind, _code in REVIEW_TYPES)
+    assert not issubclass(first, second) and not issubclass(second, first)
+    assert first.__bases__ == second.__bases__ == (object,)
+    assert hand_built(first) != hand_built(second)
+
+
+@pytest.mark.parametrize(("kind", "_code"), REVIEW_TYPES)
 @pytest.mark.parametrize("problems", [(), ("synthetic-code",), ("writer-unauthorized",)])
-def test_no_stated_problems_change_the_standing_blockers(problems) -> None:
+def test_no_stated_problems_change_the_standing_blockers(problems, kind, _code) -> None:
     """A well-formed hand-built review is accepted: **shape is not origin**, and it
     still carries every blocker."""
-    assert hand_built(problems=problems).standing_blockers == BLOCKERS
+    assert hand_built(kind, problems=problems).standing_blockers == BLOCKERS
 
 
+@pytest.mark.parametrize(("kind", "code"), REVIEW_TYPES)
 @pytest.mark.parametrize(
     "changes",
     [
@@ -2898,12 +2915,12 @@ def test_no_stated_problems_change_the_standing_blockers(problems) -> None:
         )),
     ],
 )
-def test_a_malformed_review_cannot_be_built(changes) -> None:
+def test_a_malformed_review_cannot_be_built(changes, kind, code) -> None:
     with pytest.raises(S.PolicyRefused) as caught:
-        hand_built(**changes)
-    assert caught.value.args == ("set-review",)
+        hand_built(kind, **changes)
+    assert caught.value.args == (code,)
     with pytest.raises(S.PolicyRefused):
-        dataclasses.replace(hand_built(), **changes)
+        dataclasses.replace(hand_built(kind), **changes)
 
 
 @pytest.mark.parametrize(
@@ -2922,6 +2939,507 @@ def test_a_malformed_answer_of_either_operation_yields_no_review(
     assert [call[0] for call in calls] == ["load", "policy"]
 
 
+# --- the retained-activation semantic review --------------------------------------------
+#
+# The same invented set. Nothing is adopted, recovered or published by any of this.
+
+#: What the caller states and the retained review only forwards.
+RETAINED_FORWARDED = ("candidate", "marker", "host", "actors", "effective_uid")
+
+
+def retained_stated(**changes) -> dict:
+    return {
+        "candidate": V.CANDIDATE, "marker": V.MARKER, "host": V.HOST, "actors": V.ACTORS,
+        "effective_uid": 0, "clock": lambda: V.JUDGED_AT, **changes,
+    }
+
+
+def recover_review(**changes):
+    return H.review_evidence_set_retained_activation(
+        **{**REVIEW_IDS, **retained_stated(), **changes}
+    )
+
+
+def retained_alone(files, **changes) -> tuple[str, ...]:
+    """The unchanged retained policy, asked directly with the same values."""
+    values = {**retained_stated(), "directory_name": V.NAME, **changes}
+    clock = values.pop("clock")
+    return S.retained_activation_problems(files, now=clock(), **values)
+
+
+def retained_spied(monkeypatch, files=BUNDLE, answer=()) -> list:
+    """Replace the load and the retained policy, recording every call. The other
+    policy must not be reached."""
+    calls: list = []
+
+    def fake_load(*args, **kwargs):
+        calls.append(("load", args, kwargs))
+        return files
+
+    def fake_policy(*args, **kwargs):
+        calls.append(("policy", args, kwargs))
+        return answer
+
+    monkeypatch.setattr(H, "load_evidence_set", fake_load)
+    monkeypatch.setattr(H, "retained_activation_problems", fake_policy)
+    monkeypatch.setattr(H, "pre_publication_problems", lambda *a, **k: pytest.fail("other"))
+    return calls
+
+
+def retained_uncalled(monkeypatch) -> dict:
+    """A policy and a clock that must not be reached. Returns the clock argument."""
+    monkeypatch.setattr(
+        H, "retained_activation_problems", lambda *a, **k: pytest.fail("judged")
+    )
+    return {"clock": lambda: pytest.fail("clock read")}
+
+
+def test_the_retained_review_takes_only_what_the_load_and_the_policy_need() -> None:
+    parameters = inspect.signature(H.review_evidence_set_retained_activation).parameters
+    assert list(parameters) == ["activation_id", "attempt_id", *RETAINED_FORWARDED, "clock"]
+    for parameter in parameters.values():
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        assert parameter.default is inspect.Parameter.empty
+    policy = set(inspect.signature(S.retained_activation_problems).parameters)
+    assert policy - {"files", "directory_name", "now"} == set(RETAINED_FORWARDED)
+    # The retained policy takes no lock acquisition and no mount table, so neither
+    # does the review.
+    assert not {"lock", "mounts"} & (policy | set(parameters))
+    assert H.retained_activation_problems is S.retained_activation_problems
+
+
+@pytest.mark.parametrize(
+    "extra", ["lock", "mounts", "files", "bundle", "directory_name", "root", "path",
+              "names", "caps", "now", "blockers", "review", "marker_path", "relax"],
+)
+def test_nothing_else_can_be_supplied_to_the_retained_review(extra, monkeypatch) -> None:
+    calls = retained_spied(monkeypatch)
+    with pytest.raises(TypeError):
+        recover_review(**{extra: BUNDLE})
+    assert calls == []
+
+
+@pytest.mark.parametrize("missing", [*REVIEW_IDS, *RETAINED_FORWARDED, "clock"])
+def test_every_input_of_the_retained_review_must_be_stated(missing, monkeypatch) -> None:
+    calls = retained_spied(monkeypatch)
+    values = {**REVIEW_IDS, **retained_stated()}
+    del values[missing]
+    with pytest.raises(TypeError):
+        H.review_evidence_set_retained_activation(**values)
+    assert calls == []
+
+
+def test_the_retained_review_takes_no_positional_input(monkeypatch) -> None:
+    calls = retained_spied(monkeypatch)
+    with pytest.raises(TypeError):
+        H.review_evidence_set_retained_activation(V.ACTIVATION, V.ATTEMPT, **retained_stated())
+    assert calls == []
+
+
+def test_one_load_then_the_clock_then_one_retained_judgement_of_that_very_tuple(
+    monkeypatch,
+) -> None:
+    files = tuple(list(BUNDLE))
+    answer = ("synthetic-code",)
+    calls = retained_spied(monkeypatch, files, answer)
+    values = {name: object() for name in RETAINED_FORWARDED}
+    instant = object()
+
+    def clock():
+        calls.append(("clock", (), {}))
+        return instant
+
+    result = H.review_evidence_set_retained_activation(**REVIEW_IDS, **values, clock=clock)
+    assert [call[0] for call in calls] == ["load", "clock", "policy"]
+    (_, load_args, load_kwargs), _, (_, args, kwargs) = calls
+    assert load_args == () and load_kwargs.keys() == REVIEW_IDS.keys()
+    for name, value in REVIEW_IDS.items():
+        assert load_kwargs[name] is value
+    assert len(args) == 1 and args[0] is files
+    assert kwargs.keys() == {*RETAINED_FORWARDED, "directory_name", "now"}
+    for name, value in values.items():
+        assert kwargs[name] is value, name
+    assert kwargs["now"] is instant and kwargs["directory_name"] == V.NAME
+    assert type(result) is H.RetainedActivationSetReview
+    assert result.files is files and result.problems is answer
+    assert result.directory_name == V.NAME == f"{V.ACTIVATION}.{V.ATTEMPT}"
+
+
+def test_a_consistent_set_has_no_retained_problem_and_every_blocker_stands(
+    reviewable: World,
+) -> None:
+    result = recover_review()
+    assert result.problems == () and result.files == BUNDLE
+    assert result.directory_name == V.NAME
+    assert result.standing_blockers is H.BLOCKERS and H.BLOCKERS == BLOCKERS
+    assert "evidence-set-content-unverified" in result.standing_blockers
+    assert P.HOST_UNATTESTED[0] in result.standing_blockers
+    # The metadata judgement of the same set is what it was.
+    found = H.observe_evidence_set(**REVIEW_IDS)
+    assert H.evidence_set_problems(found, **REVIEW_IDS) == BLOCKERS
+
+
+def test_the_two_reviews_apply_their_own_judgement_to_the_same_set(
+    reviewable: World,
+) -> None:
+    """After the publication window the retained judgement still has no problem and
+    the pre-publication one does."""
+    later = {"clock": lambda: V.JUDGED_AT}
+    assert recover_review(**later).problems == ()
+    assert review(**later).problems == ("evidence-publication-deadline",)
+    assert review().problems == ()
+
+
+def test_neither_review_nor_any_other_operation_reaches_the_other_judgement(
+    reviewable: World, monkeypatch
+) -> None:
+    def forbidden(*args, **kwargs):
+        raise AssertionError("other judgement")
+
+    with monkeypatch.context() as inner:
+        inner.setattr(H, "pre_publication_problems", forbidden)
+        inner.setattr(H, "review_evidence_set_pre_publication", forbidden)
+        assert recover_review().problems == ()
+    with monkeypatch.context() as inner:
+        inner.setattr(H, "retained_activation_problems", forbidden)
+        inner.setattr(H, "review_evidence_set_retained_activation", forbidden)
+        assert review().problems == ()
+        assert H.load_evidence_set(**REVIEW_IDS) == BUNDLE
+        found = H.observe_evidence_set(**REVIEW_IDS)
+        assert H.evidence_set_problems(found, **REVIEW_IDS) == BLOCKERS
+
+
+def test_the_real_load_is_made_once_and_its_tuple_is_what_the_retained_policy_judges(
+    reviewable: World, monkeypatch
+) -> None:
+    loaded: list = []
+    judged_files: list = []
+    order: list[str] = []
+    real_load, real_policy = H.load_evidence_set, H.retained_activation_problems
+    real_read, real_release = H._read_content, H._release
+
+    def load_spy(**kwargs):
+        order.append("load")
+        loaded.append(real_load(**kwargs))
+        return loaded[-1]
+
+    def policy_spy(files, **kwargs):
+        order.append("policy")
+        judged_files.append(files)
+        return real_policy(files, **kwargs)
+
+    def read_spy(*args):
+        order.append("read")
+        return real_read(*args)
+
+    def release_spy(fds):
+        order.append("release")
+        return real_release(fds)
+
+    def clock():
+        order.append("clock")
+        return V.JUDGED_AT
+
+    for name, spy in (
+        ("load_evidence_set", load_spy), ("retained_activation_problems", policy_spy),
+        ("_read_content", read_spy), ("_release", release_spy),
+    ):
+        monkeypatch.setattr(H, name, spy)
+    result = recover_review(clock=clock)
+    assert order == ["load", *["read"] * 34, "release", "clock", "policy"]
+    assert len(loaded) == len(judged_files) == 1
+    assert judged_files[0] is loaded[0] is result.files
+    assert result.problems == ()
+
+
+def test_the_retained_review_loads_and_judges_only_the_derived_directory(
+    reviewable: World,
+) -> None:
+    other_name = f"{V.ACTIVATION}.{OTHER_ATTEMPT}"
+    contents = {**V.sealed(), "evidence-tm-1.bin": b"synthetic other set\n"}
+    placed(reviewable, other_name, contents)
+    other = recover_review(attempt_id=OTHER_ATTEMPT)
+    assert other.directory_name == other_name
+    assert {one.name: one.raw for one in other.files} == contents
+    assert other.problems == retained_alone(other.files, directory_name=other_name) != ()
+    first = recover_review()
+    assert first.directory_name == V.NAME and first.files == BUNDLE and first.problems == ()
+
+
+def test_a_copy_under_another_attempts_name_is_a_retained_semantic_problem(
+    reviewable: World,
+) -> None:
+    placed(reviewable, f"{V.ACTIVATION}.{OTHER_ATTEMPT}", V.sealed())
+    result = recover_review(attempt_id=OTHER_ATTEMPT)
+    assert result.files == BUNDLE and result.problems == ("evidence-set-name",)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"effective_uid": 1000}, ("writer-unauthorized",)),
+        ({"effective_uid": False}, ("writer-unauthorized",)),
+        ({"effective_uid": None}, ("writer-unauthorized",)),
+        ({"candidate": None}, ("evidence-candidate-missing",)),
+        ({"candidate": V.CANDIDATE + b" "}, ("evidence-candidate-mismatch",)),
+        ({"candidate": bytearray(V.CANDIDATE)}, ("evidence-candidate-mismatch",)),
+        ({"marker": None}, ("evidence-marker-missing",)),
+        ({"marker": V.MARKER + b" "}, ("evidence-marker-mismatch",)),
+        ({"host": None}, ("evidence-request",)),
+        ({"host": "synthetic-host"}, ("evidence-request",)),
+        ({"actors": None}, ("evidence-request",)),
+        (
+            {"actors": dataclasses.replace(
+                V.ACTORS, owners=frozenset({("Synthetic Other", S.OWNER_ROLE)})
+            )},
+            ("owner-approval-owner-unauthorized",),
+        ),
+        ({"clock": lambda: V.APPROVAL_EXPIRES - V.TICK}, ()),
+        ({"clock": lambda: V.APPROVAL_EXPIRES}, ("owner-approval-expired",)),
+        ({"clock": lambda: None}, ("evidence-request",)),
+        ({"clock": lambda: V.JUDGED_AT.replace(tzinfo=None)}, ("evidence-request",)),
+    ],
+)
+def test_each_forwarded_value_gets_exactly_the_retained_policys_answer(
+    reviewable: World, changes, expected
+) -> None:
+    result = recover_review(**changes)
+    assert result.problems == expected == retained_alone(BUNDLE, **changes)
+    # A semantic refusal is a review of the loaded bundle, never an exception.
+    assert result.files == BUNDLE and result.standing_blockers == BLOCKERS
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"host": dataclasses.replace(V.HOST, boot_id_sha256="3" * 64)}, "evidence-host"),
+        ({"clock": lambda: V.EXPIRES}, "activation-candidate-expired"),
+    ],
+    ids=["another-boot", "candidate-expired"],
+)
+def test_another_host_or_an_expired_candidate_is_a_retained_semantic_problem(
+    reviewable: World, changes, code
+) -> None:
+    result = recover_review(**changes)
+    assert code in result.problems
+    assert result.problems == retained_alone(BUNDLE, **changes)
+    assert result.files == BUNDLE and result.standing_blockers == BLOCKERS
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("evidence-tm-1.bin", ("evidence-manifest-mismatch",)),
+        ("activation-facts.json", ("evidence-facts-malformed",)),
+        ("core-manifest.json", ("evidence-manifest-mismatch",)),
+        ("owner-approval.json", ("owner-approval-malformed",)),
+    ],
+)
+def test_altered_bytes_on_disk_are_loaded_and_refused_by_the_retained_policy(
+    reviewable: World, name, expected
+) -> None:
+    refill(reviewable, name, b"synthetic alteration\n")
+    result = recover_review()
+    assert result.problems == expected == retained_alone(result.files)
+    assert {one.name: one.raw for one in result.files}[name] == b"synthetic alteration\n"
+
+
+@pytest.mark.parametrize(("field", "value"), BAD_IDS)
+def test_an_inexact_identifier_is_not_a_retained_problem(field, value, monkeypatch) -> None:
+    for name in ("_read_mount_table", "_walk", "_read_content"):
+        monkeypatch.setattr(H, name, lambda *a: pytest.fail("read"))
+    with pytest.raises(O.ObservationRefused) as caught:
+        recover_review(**{field: value, **retained_uncalled(monkeypatch)})
+    assert (caught.value.reason, caught.value.subject) == ("request", "request")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        O.ObservationRefused("changed", "mount-table"),
+        O.ObservationRefused("policy", "evidence-set"),
+        O.ObservationRefused("inaccessible", "evidence-set"),
+        S.PolicyRefused("synthetic"), RuntimeError("synthetic"), MemoryError(),
+        KeyboardInterrupt(), SystemExit(1),
+    ],
+    ids=lambda error: type(error).__name__,
+)
+def test_whatever_the_load_raises_passes_through_the_retained_review(
+    error, monkeypatch
+) -> None:
+    calls: list[int] = []
+
+    def failing(**kwargs):
+        calls.append(1)
+        raise error
+
+    monkeypatch.setattr(H, "load_evidence_set", failing)
+    with pytest.raises(type(error)) as caught:
+        recover_review(**retained_uncalled(monkeypatch))
+    assert caught.value is error and calls == [1]
+
+
+def test_a_missing_set_is_not_a_retained_problem(reviewable: World, monkeypatch) -> None:
+    with pytest.raises(O.ObservationRefused) as caught:
+        recover_review(attempt_id="e" * 32, **retained_uncalled(monkeypatch))
+    assert (caught.value.reason, caught.value.subject) == ("missing", "evidence-set")
+
+
+def test_a_set_short_of_the_filesystem_policy_never_reaches_the_retained_policy(
+    reviewable: World, monkeypatch
+) -> None:
+    os.chmod(reviewable.directory / "marker.json", 0o440)
+    never_read(monkeypatch)
+    with pytest.raises(O.ObservationRefused) as caught:
+        recover_review(**retained_uncalled(monkeypatch))
+    assert (caught.value.reason, caught.value.subject) == ("policy", "evidence-set")
+
+
+def test_a_change_during_the_load_never_reaches_the_retained_policy(
+    reviewable: World, monkeypatch
+) -> None:
+    done = at_read(
+        monkeypatch, 34, "after", lambda: change_table(reviewable, "under-the-root")
+    )
+    with pytest.raises(O.ObservationRefused) as caught:
+        recover_review(**retained_uncalled(monkeypatch))
+    assert done and (caught.value.reason, caught.value.subject) == ("changed", "mount-table")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        O.ObservationRefused("changed", "mount-table"), RuntimeError("synthetic"),
+        KeyboardInterrupt(),
+    ],
+    ids=lambda error: type(error).__name__,
+)
+@pytest.mark.parametrize("which", ["clock", "policy"])
+def test_a_failing_clock_or_retained_policy_yields_no_review(
+    which, error, monkeypatch
+) -> None:
+    """An observation refusal included: nothing is caught or made a problem."""
+    calls = retained_spied(monkeypatch)
+
+    def failing(*args, **kwargs):
+        raise error
+
+    changes = {}
+    if which == "clock":
+        changes["clock"] = failing
+    else:
+        monkeypatch.setattr(H, "retained_activation_problems", failing)
+    monkeypatch.setattr(H, "RetainedActivationSetReview", lambda **k: pytest.fail("reviewed"))
+    with pytest.raises(type(error)) as caught:
+        recover_review(**changes)
+    assert caught.value is error
+    assert [call[0] for call in calls] == ["load"]
+
+
+def test_a_retained_clock_that_cannot_be_called_yields_no_review(monkeypatch) -> None:
+    calls = retained_spied(monkeypatch)
+    with pytest.raises(TypeError):
+        recover_review(clock=V.JUDGED_AT)
+    assert [call[0] for call in calls] == ["load"]
+
+
+@pytest.mark.parametrize(
+    ("files", "answer"),
+    [
+        (list(BUNDLE), ()), (BUNDLE[:-1], ()), (None, ()),
+        (BUNDLE, None), (BUNDLE, []), (BUNDLE, ("",)),
+    ],
+)
+def test_a_malformed_answer_of_either_part_yields_no_retained_review(
+    files, answer, monkeypatch
+) -> None:
+    calls = retained_spied(monkeypatch, files, answer)
+    with pytest.raises(S.PolicyRefused) as caught:
+        recover_review()
+    assert caught.value.args == ("retained-set-review",)
+    assert [call[0] for call in calls] == ["load", "policy"]
+
+
+def test_the_retained_review_judges_what_it_loaded_and_keeps_nothing(
+    reviewable: World, monkeypatch
+) -> None:
+    """The set is changed after the load and before the judgement: the review is of
+    what was loaded. The next call loads again."""
+    reads: list[int] = []
+    real = H._read_content
+
+    def counted(*args):
+        reads.append(1)
+        return real(*args)
+
+    monkeypatch.setattr(H, "_read_content", counted)
+
+    def alter_then_tell():
+        refill(reviewable, "evidence-tm-1.bin", b"synthetic later bytes\n")
+        return V.JUDGED_AT
+
+    first = recover_review(clock=alter_then_tell)
+    assert len(reads) == 34 and first.files == BUNDLE and first.problems == ()
+    second = recover_review()
+    assert len(reads) == 68
+    assert second.problems == ("evidence-manifest-mismatch",) and second.files != first.files
+    assert first.files == BUNDLE and first.problems == ()
+
+
+def test_the_retained_review_writes_locks_logs_and_prints_nothing(
+    reviewable: World, monkeypatch, capsys, caplog
+) -> None:
+    recover_review()  # anything imported lazily is imported before the traps are set
+    paths = (reviewable.root, reviewable.directory,
+             *(reviewable.directory / name for name in NAMES))
+
+    def snapshot() -> list:
+        return [
+            (str(p), i.st_mode, i.st_size, i.st_nlink, i.st_mtime_ns, i.st_ctime_ns)
+            for p in paths for i in (os.lstat(p),)
+        ]
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("side effect")
+
+    opened: list[tuple[str, int]] = []
+    real_open = os.open
+
+    def open_spy(name, flags, *args, **kwargs):
+        opened.append((str(name), flags))
+        return real_open(name, flags, *args, **kwargs)
+
+    before = snapshot()
+    caplog.set_level(0)
+    with monkeypatch.context() as inner:
+        inner.setattr(os, "open", open_spy)
+        for name in (
+            "write", "pwrite", "rename", "replace", "unlink", "remove", "rmdir", "mkdir",
+            "link", "symlink", "chmod", "chown", "utime", "truncate", "ftruncate", "fsync",
+            "setxattr", "removexattr", "system", "fork", "geteuid", "getuid",
+        ):
+            inner.setattr(os, name, forbidden)
+        inner.setattr(fcntl, "flock", forbidden)
+        inner.setattr(fcntl, "lockf", forbidden)
+        inner.setattr(socket, "socket", forbidden)
+        inner.setattr(builtins, "open", forbidden)
+        inner.setattr(io, "open", forbidden)
+        result = recover_review()
+    assert result.problems == () and snapshot() == before
+    assert capsys.readouterr() == ("", "") and caplog.records == []
+    assert opened and all(flags & os.O_ACCMODE == os.O_RDONLY for _name, flags in opened)
+    # No keeper path, candidate, marker or lock is looked for.
+    names = {name for name, _flags in opened}
+    keeper = S.KEEPER.rsplit("/", 1)[1]
+    assert not names & {S.KEEPER, keeper, S.LOCK_NAME, S.CANDIDATE_NAME, S.MARKER_NAME}
+
+
+def test_a_retained_review_does_not_show_the_content_in_its_repr(reviewable: World) -> None:
+    shown = repr(recover_review())
+    assert shown.startswith("RetainedActivationSetReview(") and V.NAME in shown
+    assert "files" not in shown and "EvidenceFile" not in shown and "Synthetic" not in shown
+
+
 # --- containment -----------------------------------------------------------------------
 
 
@@ -2937,12 +3455,12 @@ def test_the_module_reads_held_files_only_writes_nothing_and_executes_nothing() 
     imported = {
         a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names
     }
-    # No other file reader, parser, semantic judge, identity or writer. The one
-    # semantic judge is the pre-publication one the review composes.
+    # No other file reader, parser, semantic judge, identity or writer. The only
+    # semantic judges are the two the reviews compose.
     assert not imported & {
         "_read_file", "_read_bounded", "_read_record", "_collect_files", "_list_bundle",
         "observe_issuance", "_set_problems", "_listing", "_manifest", "_approval_problems",
-        "activation_problems", "retained_activation_problems", "disposal_problems",
+        "activation_problems", "disposal_problems",
         "set_identity", "mutation_authority_problems", "publication_policy_values",
     }
     functions = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef)}
@@ -2953,18 +3471,29 @@ def test_the_module_reads_held_files_only_writes_nothing_and_executes_nothing() 
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
         ]
 
-    # The review calls each of its parts once, in no loop; nothing else judges.
-    composed = called("review_evidence_set_pre_publication")
-    for name in ("load_evidence_set", "pre_publication_problems", "clock"):
-        assert composed.count(name) == 1, name
-    assert not [
-        n for n in ast.walk(functions["review_evidence_set_pre_publication"])
-        if isinstance(n, (ast.For, ast.While, ast.Try, ast.comprehension))
-    ]
-    assert [
-        name for name in functions if "pre_publication_problems" in called(name)
-    ] == ["review_evidence_set_pre_publication"]
-    assert not {"pre_publication_problems", "review_evidence_set_pre_publication"} & set(
+    # Each review calls each of its parts once, in no loop; nothing else judges.
+    reviews = {
+        "review_evidence_set_pre_publication": (
+            "pre_publication_problems", "PrePublicationSetReview",
+        ),
+        "review_evidence_set_retained_activation": (
+            "retained_activation_problems", "RetainedActivationSetReview",
+        ),
+    }
+    judges_and_reviews = {*reviews, *(judge for judge, _kind in reviews.values())}
+    for operation, (judge, kind) in reviews.items():
+        composed = called(operation)
+        for name in ("load_evidence_set", "set_name", "clock", judge, kind):
+            assert composed.count(name) == 1, (operation, name)
+        assert sorted(composed) == sorted(
+            ["load_evidence_set", "set_name", "clock", judge, kind]
+        ), operation
+        assert not [
+            n for n in ast.walk(functions[operation])
+            if isinstance(n, (ast.For, ast.While, ast.Try, ast.comprehension))
+        ], operation
+        assert [name for name in functions if judge in called(name)] == [operation]
+    assert not judges_and_reviews & set(
         called("load_evidence_set") + called("observe_evidence_set") + called("_examine")
     )
     # ``os`` lists, reads a held descriptor and closes. Every open goes through the
@@ -3003,7 +3532,7 @@ def test_the_module_reads_held_files_only_writes_nothing_and_executes_nothing() 
     ]
     assert public == [
         "observe_evidence_set", "load_evidence_set", "review_evidence_set_pre_publication",
-        "evidence_set_problems",
+        "review_evidence_set_retained_activation", "evidence_set_problems",
     ]
     constants = [
         n.value for n in ast.walk(tree)
@@ -3040,15 +3569,18 @@ def test_nothing_imports_the_module() -> None:
 def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refused() -> None:
     """Codex R1-1: version 4 said no observer or judge covers a set object, which
     this module made untrue. Version 5 said no loader exists, which the content load
-    made untrue. Version 6 said the load has no caller, which the review made untrue.
-    Version 7 says what is observed, judged, loaded and reviewed here."""
-    pin = "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2"
+    made untrue. Version 6 said the load has no caller, which the pre-publication
+    review made untrue. Version 7 said that review is its only caller, which the
+    retained review made untrue. Version 8 says what is observed, judged, loaded and
+    reviewed here."""
+    pin = "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c"
     superseded = (
         "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3",
         "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1",
         "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0",
+        "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2",
     )
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/7"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/8"
     assert R.TRUST_MODEL_SHA256 == pin
     assert pin not in superseded
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
@@ -3061,9 +3593,16 @@ def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refu
         "A separate content load, inert and unwired in the same module as the evidence "
         "set observer, returns the bytes of the files of one selected set whose metadata "
         "passes that judgement; **it verifies nothing they say, removes no blocker and "
-        "has read no real host, and its only caller is the review stated next.**"
+        "has read no real host, and its only callers are the two reviews stated next.**"
     ) in text
     assert "**it verifies nothing they say, removes no blocker, has no caller" not in text
+    assert "its only caller is the review stated next" not in text
+    assert (
+        "A retained-activation semantic review, inert and unwired in the same module, "
+        "loads one selected set once and gives exactly the loaded files to the pure "
+        "retained-activation judgement"
+    ) in text
+    assert "adopts, recovers and publishes nothing, removes no blocker, has no caller" in text
     assert (
         "A pre-publication semantic review, inert and unwired in the same module, loads "
         "one selected set once and gives exactly the loaded files to the pure "

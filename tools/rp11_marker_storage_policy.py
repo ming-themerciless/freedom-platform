@@ -31,16 +31,17 @@ Storage (selected, not observed)
     remote hosts, shares or users, so it is not public: the root and each set
     directory ``0700``, each file ``0400`` (as TM-8 describes). Every ancestor of
     both is root-owned and not group- or world-writable, with no sticky
-    exception. Version 7 of the pinned trust-model record names the root and every
+    exception. Version 8 of the pinned trust-model record names the root and every
     set as protected objects and states this selection in TM-8, with the further
     requirements that the root and each set directory have no POSIX access or
     default ACL, and that each set file be a regular file without a POSIX ACL and
     with one hard link. **Nothing here judges any of those requirements, and
     nothing here observes any set object.** The unwired ``rp11_evidence_set``
     states a metadata observer and judge of one selected set and, separately, a
-    content load that returns ``EvidenceFile`` values and verifies nothing, and a
-    review that gives exactly one load's values to ``pre_publication_problems``;
-    nothing calls that review.
+    content load that returns ``EvidenceFile`` values and verifies nothing, and two
+    reviews that each give exactly one load's values to one judgement here,
+    ``pre_publication_problems`` or ``retained_activation_problems``; nothing calls
+    either review.
 
 The evidence set
     One directory, ``<activation id>.<attempt id>``, written once, holding

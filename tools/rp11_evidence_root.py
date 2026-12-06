@@ -66,7 +66,7 @@ It never returns empty
     ``BLOCKERS`` is appended to every result and is not a parameter.
 
     * ``evidence-root-mount-residual-unevidenced``: the digest-pinned mount
-      residual trust model (version 7) names the evidence root and its sets as
+      residual trust model (version 8) names the evidence root and its sets as
       protected objects, which is an assumption and **no evidence**. The residual
       collector's subjects do not include them, no residual evidence is collected
       or accepted for them, and none is read here. What a mount table cannot show

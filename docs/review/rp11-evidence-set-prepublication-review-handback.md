@@ -1,5 +1,12 @@
 # RP-11 pre-publication semantic review of one loaded evidence set — handback
 
+*Later change (2026-12-06): this slice was committed at `09983d9`. A
+retained-activation semantic review in the same module also calls the load, and
+trust model `/8` replaced `/7`
+([retained set review handback](rp11-evidence-set-retained-review-handback.md)).
+The pin and "only caller" statements below are history; this review itself is
+unchanged.*
+
 2026-12-05 · Implementer: Claude · **Codex independent read-only review complete, no
 unresolved finding: accepted for this inert, unwired composed-review slice only**
 (§8, with Codex's test evidence). Uncommitted, on top of `ef166f4`. The earlier

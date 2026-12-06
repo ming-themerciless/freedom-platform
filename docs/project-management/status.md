@@ -1,5 +1,34 @@
 # Project status
 
+## RP-11 retained-activation review of one loaded evidence set — 2026-12-06
+
+**Implemented; Codex independent read-only review complete, no unresolved finding;
+accepted for this inert, unwired retained-review slice only.** Uncommitted, on
+`09983d9`.
+`review_evidence_set_retained_activation` in `tools/rp11_evidence_set.py` calls
+`load_evidence_set` once, reads an injected clock once after it, and gives the
+returned tuple itself to the unchanged `retained_activation_problems` once, with a
+directory name derived from the two identifiers. Observation refusals pass through;
+semantic refusals are returned problems. An empty result adopts, recovers and
+publishes nothing and grants no authority; `evidence-set-content-unverified`, every
+other blocker and `HOST_UNATTESTED` remain. Trust model `/8` changes
+implementation-state wording only and is pinned; `/7` is refused.
+
+Codex, independent, local, unprivileged, `TEST_DATABASE_URL` unset, invented bytes
+and temporary directories only (selections overlap): focused module **1,661 passed**,
+related 13-module selection **6,135 passed**, scope selection **691 passed**, each 0
+failed, 0 skipped; hook guards all 40; `git diff --check` clean; trust-model SHA-256
+matched the pin. *Superseded history:* at implementation, review was pending and no
+`pytest` result existed for this tree, because the session's permission mode held
+`pytest` and the hook-guard script for approval (only `sha256sum` and
+`git diff --check` ran).
+
+No canonical suite, `oracle-test`, real `/proc` observer run, root-owned real set,
+host contact, source acquisition, provisioning, real approval or evidence record or
+identity, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`,
+rehearsal, staging or production. All gates remain.
+[Handback §8](../review/rp11-evidence-set-retained-review-handback.md#8-codex-independent-review-and-disposition-2026-12-06).
+
 ## RP-11 pre-publication review of one loaded evidence set — 2026-12-05
 
 **Implemented; Codex independent read-only review complete, no unresolved finding;

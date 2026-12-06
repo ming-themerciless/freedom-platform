@@ -43,8 +43,10 @@ VERSION_4_SHA256 = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf075
 VERSION_5_SHA256 = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
 #: The digest of version 6 as it was pinned until 2026-12-05 (pre-publication set review).
 VERSION_6_SHA256 = "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
-#: The digest pinned now, version 7.
+#: The digest of version 7 as it was pinned until 2026-12-06 (retained set review).
 VERSION_7_SHA256 = "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2"
+#: The digest pinned now, version 8.
+VERSION_8_SHA256 = "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c"
 
 
 def sha(raw: bytes) -> str:
@@ -164,6 +166,11 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
         ("6", VERSION_6_SHA256),
         ("7", VERSION_6_SHA256),
         ("6", VERSION_7_SHA256),
+        # Version 7 as pinned until 2026-12-06: it said the pre-publication review
+        # is the content load's only caller, which the retained review made untrue.
+        ("7", VERSION_7_SHA256),
+        ("8", VERSION_7_SHA256),
+        ("7", VERSION_8_SHA256),
     ],
 )
 def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
@@ -176,18 +183,71 @@ def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> 
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
 
 
-def test_the_pin_is_version_7() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/7"
-    assert R.TRUST_MODEL_SHA256 == VERSION_7_SHA256
+def test_the_pin_is_version_8() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/8"
+    assert R.TRUST_MODEL_SHA256 == VERSION_8_SHA256
     for superseded in (
         "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
         "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
         VERSION_4_SHA256,
         VERSION_5_SHA256,
         VERSION_6_SHA256,
+        VERSION_7_SHA256,
     ):
         assert R.TRUST_MODEL_SHA256 != superseded
 
+
+#: Every difference between version 8 and version 7: ``(version 8, version 7)``.
+VERSION_8_EDITS = (
+    (
+        "**Record version:** `rp11-mount-residual-trust-model/8` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n"
+        "2026-12-05; version 8, 2026-12-06 · **Direction:** owner, 2026-11-30\n",
+        "**Record version:** `rp11-mount-residual-trust-model/7` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n"
+        "2026-12-05 · **Direction:** owner, 2026-11-30\n",
+    ),
+    (
+        "([set review handback](rp11-evidence-set-prepublication-review-handback.md));\n"
+        "version 8 changes statements of implementation state only, for the\n"
+        "retained-activation semantic review of one loaded set\n"
+        "([retained set review handback](rp11-evidence-set-retained-review-handback.md))\n",
+        "([set review handback](rp11-evidence-set-prepublication-review-handback.md))\n",
+    ),
+    (
+        "\nVersion 8 follows the inert retained-activation semantic review added to the same\n"
+        "module after version 7 was pinned, which also calls the content load whose only\n"
+        "caller that version said was the pre-publication review. It changes only one\n"
+        "clause of §2 on that load and adds one sentence of §2 on the new review. TM-1 to\n"
+        "TM-8, the table and blind spots of §4, §5 and §6 are byte-identical to version 7,\n"
+        "and so are every protection and storage rule, every refusal and every blocker. The\n"
+        "change claims no host observation, no authentication of any identity or approval,\n"
+        "no history, authorship, retention or confirmation of any set, no other set, no\n"
+        "held lock, no publication, no recovery eligibility, no residual evidence and no\n"
+        "gate. The pin changes and the pinned version 7 is refused.\n",
+        "",
+    ),
+    (
+        "nothing they say, removes no blocker and has read no real host, and its only callers\n"
+        "are the two reviews stated next.** A pre-publication",
+        "nothing they say, removes no blocker and has read no real host, and its only caller\n"
+        "is the review stated next.** A pre-publication",
+    ),
+    (
+        "publishes nothing, removes no blocker, has no caller and has read no real host.**\n"
+        "A retained-activation semantic review, inert and unwired in the same module, loads\n"
+        "one selected set once and gives exactly the loaded files to the pure\n"
+        "retained-activation judgement of the same policy with values its caller states;\n"
+        "**a result without a problem means only that those bytes are consistent with each\n"
+        "other and with those values, and unexpired at the instant judged: it authenticates\n"
+        "nobody, shows no history, retention, confirmation, host claim, held lock, earlier\n"
+        "publication or recovery eligibility, adopts, recovers and publishes nothing,\n"
+        "removes no blocker, has no caller and has read no real host.** Protecting an\n"
+        "object in this record shows nothing about it.\n",
+        "publishes nothing, removes no blocker, has no caller and has read no real host.**\n"
+        "Protecting an object in this record shows nothing about it.\n",
+    ),
+)
 
 #: Every difference between version 7 and version 6: ``(version 7, version 6)``.
 VERSION_7_EDITS = (
@@ -288,20 +348,28 @@ def undone(text: str, edits) -> str:
     return text
 
 
+def as_version_7() -> str:
+    return undone(RECORD.read_text(encoding="utf-8"), VERSION_8_EDITS)
+
+
+def test_version_8_differs_from_version_7_in_the_stated_places_alone() -> None:
+    """Undoing exactly these edits gives the bytes version 7 was pinned as."""
+    assert sha(as_version_7().encode()) == VERSION_7_SHA256
+
+
 def test_version_7_differs_from_version_6_in_the_stated_places_alone() -> None:
-    """Undoing exactly these edits gives the bytes version 6 was pinned as."""
-    text = undone(RECORD.read_text(encoding="utf-8"), VERSION_7_EDITS)
-    assert sha(text.encode()) == VERSION_6_SHA256
+    """From version 7 as rebuilt: undoing its edits gives version 6's bytes."""
+    assert sha(undone(as_version_7(), VERSION_7_EDITS).encode()) == VERSION_6_SHA256
 
 
 def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
     """From version 6 as rebuilt: undoing its edits gives version 5's bytes."""
-    text = undone(RECORD.read_text(encoding="utf-8"), VERSION_7_EDITS)
+    text = undone(as_version_7(), VERSION_7_EDITS)
     assert sha(undone(text, VERSION_6_EDITS).encode()) == VERSION_5_SHA256
 
 
 #: SHA-256 of each text as it stood in version 3, whose file was
-#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 7. A change to any
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 8. A change to any
 #: is a decision, not a side effect.
 AS_IN_VERSION_3 = {
     "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
@@ -358,10 +426,19 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "**It reads no file content, looks up no other set and has observed no real host.**",
         "nothing shows when or how a set was written, who wrote it, that it is unchanged "
         "or retained, or that any confirmation covers it",
-        # Versions 6 and 7: loading and the review are stated as they are, no more.
+        # Versions 6 to 8: loading and the reviews are stated as they are, no more.
         "A separate content load, inert and unwired in the same module",
         "**it verifies nothing they say, removes no blocker and has read no real host, "
-        "and its only caller is the review stated next.**",
+        "and its only callers are the two reviews stated next.**",
+        "A retained-activation semantic review, inert and unwired in the same module, "
+        "loads one selected set once and gives exactly the loaded files to the pure "
+        "retained-activation judgement",
+        "**a result without a problem means only that those bytes are consistent with "
+        "each other and with those values, and unexpired at the instant judged: it "
+        "authenticates nobody, shows no history, retention, confirmation, host claim, "
+        "held lock, earlier publication or recovery eligibility, adopts, recovers and "
+        "publishes nothing, removes no blocker, has no caller and has read no real "
+        "host.**",
         "A pre-publication semantic review, inert and unwired in the same module, loads "
         "one selected set once and gives exactly the loaded files to the pure "
         "pre-publication judgement",

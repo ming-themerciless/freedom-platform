@@ -2590,7 +2590,19 @@ not authority.*
 (`oracle-test`) are authorized. Production and staging mutation, real secrets and
 real player data remain outside that authority.
 
-**Latest RP-11 slice (2026-12-05): inert pre-publication semantic review of one
+**Latest RP-11 slice (2026-12-06): inert retained-activation semantic review of
+one loaded evidence set.** Implemented and unwired; **Codex independent read-only
+review complete, no unresolved finding, accepted for this slice only.** Codex's
+local runs passed 1,661 focused, 6,135 related and 691 scope checks (overlapping; 0
+failed, 0 skipped); the earlier "review pending" and "no `pytest` result" states are
+superseded history. It composes the content load with the unchanged
+`retained_activation_problems`, adopts, recovers and publishes nothing, removes no
+blocker or `HOST_UNATTESTED` and closes no gate. No canonical suite, `oracle-test`,
+host contact or other operational act. Trust model `/8` supersedes the `/7` and
+"only caller" statements below.
+[Handback §8](review/rp11-evidence-set-retained-review-handback.md#8-codex-independent-review-and-disposition-2026-12-06).
+
+**Earlier RP-11 slice (2026-12-05): inert pre-publication semantic review of one
 loaded evidence set.** Implemented and unwired; **Codex independent read-only
 review complete, no unresolved finding, accepted for this slice only.** Codex's
 local runs passed 1,510 focused, 5,959 related and 691 scope checks (overlapping; 0

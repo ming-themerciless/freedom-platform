@@ -18,10 +18,23 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
-**Latest slice (2026-12-05): pre-publication semantic review of one loaded
+**Latest slice (2026-12-06): retained-activation semantic review of one loaded
 evidence set. Codex independent read-only review complete, no unresolved finding;
-accepted for this inert, unwired composed-review slice only.** Uncommitted, on
-`ef166f4`. `review_evidence_set_pre_publication` in `tools/rp11_evidence_set.py`
+accepted for this inert, unwired retained-review slice only.** Uncommitted, on
+`09983d9`.
+`review_evidence_set_retained_activation` in `tools/rp11_evidence_set.py` loads the
+selected set once, reads an injected clock, and gives that exact tuple to the
+unchanged `retained_activation_problems`. It adopts, recovers and publishes
+nothing and removes no blocker. Trust model `/8` (implementation-state wording
+only) is pinned; `/7` is refused. Codex: focused module 1,661 passed, related
+selection 6,135 passed, scope selection 691 passed (overlapping; 0 failed, 0
+skipped). All gates and `HOST_UNATTESTED` remain.
+[Handback §8](rp11-evidence-set-retained-review-handback.md#8-codex-independent-review-and-disposition-2026-12-06).
+
+**Earlier slice (2026-12-05): pre-publication semantic review of one loaded
+evidence set. Codex independent read-only review complete, no unresolved finding;
+accepted for this inert, unwired composed-review slice only.** Committed at
+`09983d9`. `review_evidence_set_pre_publication` in `tools/rp11_evidence_set.py`
 loads the selected set once and gives that exact tuple to the unchanged
 `pre_publication_problems`. Empty problems publish nothing and remove no blocker.
 Trust model `/7` (implementation-state wording only) is pinned; `/6` is refused.
@@ -357,6 +370,46 @@ Claude session could not reach `oracle-test` (documented sandbox SSH artifact), 
 parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
+
+**Retained-activation semantic review of one loaded evidence set (2026-12-06): Codex
+independent read-only review complete; accepted for this inert, unwired
+retained-review slice only.** No unresolved implementation, safety, security,
+trust-model, scope or documentation finding. This supersedes the "review pending"
+and "no test has been run" states of this slice, which are history: the
+implementation session's permission mode held `pytest` and the hook-guard script for
+approval, and only `sha256sum` and `git diff --check` (clean, tracked files) ran
+there. The tree is uncommitted, on `09983d9`. Acceptance covers this slice only and
+closes no gate.
+
+Claude composed `load_evidence_set` with the unchanged
+`retained_activation_problems` in the inert, unwired `tools/rp11_evidence_set.py`:
+each called once, the loaded tuple passed itself, the directory name derived from
+the two identifiers, an injected clock read once after the load, and `candidate`,
+`marker`, `host`, `actors` and `effective_uid` forwarded unaltered. No lock, mount
+table, path or bundle is accepted. The result, `RetainedActivationSetReview`, is a
+distinct type that always reports every blocker as standing; a hand-built one is not
+proof of origin. Observation refusals pass through. Trust model `/8` is pinned and
+`/7` refused.
+
+* **Codex evidence** (final implementation tree, local, unprivileged,
+  `TEST_DATABASE_URL` unset, invented bytes and temporary directories only;
+  selections overlap): focused evidence-set module **1,661 passed** in 4.65s;
+  related 13-module RP-11 selection **6,135 passed** in 27.71s; scope selection
+  **691 passed** in 2.13s; each 0 failed, 0 skipped. Hook guards all 40 (26
+  refused, 14 allowed); `git diff --check` clean; trust-model SHA-256
+  `ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c` matched the
+  pin. Reviewed points:
+  [handback §8](rp11-evidence-set-retained-review-handback.md#8-codex-independent-review-and-disposition-2026-12-06).
+* **Remaining:** every blocker, including `evidence-set-content-unverified` and
+  `HOST_UNATTESTED`, and every gate. No writer, publication, adoption, disposal,
+  manual recovery, revocation, authentication or wiring.
+* **Not done:** no commit, canonical suite, `oracle-test`, real `/proc` observer
+  run, root-owned real set, host contact, source acquisition, provisioning, real
+  approval or evidence record or identity, A-2/AUTH, SA-2 build or install, service
+  activation, `run_pass_a`, rehearsal, staging or production.
+
+The entry below is the previous slice, committed at `09983d9`; its `/7` pin and
+"only caller" statements are history.
 
 **Pre-publication semantic review of one loaded evidence set (2026-12-05): Codex
 independent read-only review complete; accepted for this inert, unwired

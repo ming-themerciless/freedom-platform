@@ -1048,6 +1048,7 @@ PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR = frozenset({
 #: The RP-11 evidence set observer **review precursor** (2026-12-04): a read-only
 #: reader of one selected set's metadata, with its judge, and (2026-12-05) a
 #: separate load of that set's bytes and a pre-publication semantic review of one
+#: loaded set, and (2026-12-06) a retained-activation semantic review of one
 #: loaded set. Nothing imports it and no blocker is removed by any of them;
 #: declaring it permits its presence for review and grants no host observation.
 #: One file, not a prefix.

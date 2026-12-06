@@ -27,6 +27,20 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
+**Retained-activation semantic review of one loaded evidence set (2026-12-06;
+implemented; Codex review complete, accepted for this inert, unwired retained-review
+slice only).** An operation in
+`tools/rp11_evidence_set.py` loads the selected set once and judges that exact
+bundle with the unchanged `retained_activation_problems`. It is a read-only
+precursor: no adoption, recovery, publication, writer, authentication, lock, keeper
+read or wiring. Trust model `/8` is pinned and `/7` refused. No unresolved finding.
+Codex local runs: 1,661 focused, 6,135 related, 691 scope passed (overlapping; 0
+failed, 0 skipped); hook guards all 40; `git diff --check` clean. *Superseded
+history:* at implementation review was pending and no `pytest` result existed for
+this tree. All blockers, gates and `HOST_UNATTESTED` remain; no canonical suite,
+`oracle-test`, host or other operational act; uncommitted.
+[Handback §8](../review/rp11-evidence-set-retained-review-handback.md#8-codex-independent-review-and-disposition-2026-12-06).
+
 **Pre-publication semantic review of one loaded evidence set (2026-12-05;
 implemented; Codex review complete, accepted for this inert, unwired composed-review
 slice only).** An operation in `tools/rp11_evidence_set.py` loads the selected set

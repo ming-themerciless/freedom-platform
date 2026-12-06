@@ -1,5 +1,6 @@
 """RP-11 Pass A: observe one selected activation evidence set, judge its metadata
-and, as a separate operation, load its bytes.
+and, as separate operations, load its bytes and review one loaded bundle before
+publication.
 
 **Review precursor. Not wired, not covered, not authority.** Nothing imports this
 module. It has no command line, caller or startup hook, and no writer, validator,
@@ -8,17 +9,20 @@ removes, changes, locks and executes nothing. **No evidence root, set or
 approval exists**, no host was observed to write it, and it removes no refusal.
 
 What is selected, and by whom
-    The caller states one ``activation_id`` and ``attempt_id``, nothing else. The
+    The caller selects a set by one ``activation_id`` and ``attempt_id``, nothing
+    else; the review takes further stated values, none of which selects. The
     root is ``rp11_marker_storage_policy.EVIDENCE_ROOT``, the set directory is the
     one directly below it named by the policy's ``set_name``, the file names and
     size caps are its ``SET_FILES``, and the mount table is ``MOUNT_TABLE``. No
     argument selects a root, path, name, owner, mode, limit or relaxation.
 
-Two public operations
+Public operations
     ``observe_evidence_set`` reads **metadata only**. ``load_evidence_set`` is a
     separate, explicit request for the bytes of the same set. Neither calls the
     other, no argument turns one into the other, and both take the two
-    identifiers and nothing else.
+    identifiers and nothing else. ``review_evidence_set_pre_publication`` is a
+    third: it calls the load and gives the result to the existing pure semantic
+    judgement. Neither of the first two calls it.
 
 What the observation reads, and what it never reads
     Metadata only. Of ``/``, each ancestor, the root and the set directory: type,
@@ -83,8 +87,8 @@ The content load
 
     The result is one ``rp11_marker_storage_policy.EvidenceFile`` for each name of
     ``SET_FILES``, in sorted-name order: the form of the file bundle the pure
-    semantic judgements there take. **No semantic validator is called here**:
-    nothing is parsed, hashed or compared with a manifest, record or approval.
+    semantic judgements there take. **The load calls no semantic validator**:
+    it parses, hashes and compares nothing with a manifest, record or approval.
     There is no partial result: a refusal, any other exception or interruption,
     and a failure to close any descriptor this operation holds each yield none.
     Every held descriptor is closed once, and an interruption raised by a close is
@@ -96,6 +100,44 @@ The content load
     blocker. The returned values hold the content, which can name remote hosts,
     shares or users, and their ``repr`` shows it; keeping it where TM-8 allows, and
     out of logs and reports, is the caller's obligation.
+
+The pre-publication semantic review
+    ``review_evidence_set_pre_publication`` composes two reviewed operations and
+    adds no rule. In this order, each exactly once:
+
+    1. ``load_evidence_set`` for the two identifiers. Its refusals and every other
+       exception pass through unchanged; then nothing else is called;
+    2. the directory name is ``set_name`` of the same two identifiers. No caller
+       states it;
+    3. ``clock`` is read, **after** the load, as the policy requires of ``now``;
+    4. ``rp11_marker_storage_policy.pre_publication_problems`` is given **the very
+       tuple the load returned**, neither copied nor rebuilt, that name, that
+       instant and the caller's ``candidate``, ``marker``, ``lock``, ``host``,
+       ``mounts``, ``actors`` and ``effective_uid``, unaltered and unchecked here.
+
+    No argument supplies files, a bundle or an earlier result. The answer is a
+    ``PrePublicationSetReview``: the derived name, that same tuple and exactly the
+    problems the policy returned. **A refusal to observe is an exception
+    (``ObservationRefused``); a semantic refusal is a returned review with
+    problems.** Neither is turned into the other.
+
+    * A non-empty result need not mean the bytes were judged: the policy returns
+      ``writer-unauthorized`` or ``evidence-request`` without looking at them. The
+      set has been loaded by then; the stated uid does not guard the load.
+    * An empty result means only that **those loaded bytes** are consistent with
+      each other and with the stated values at the instant read. **It publishes
+      nothing and grants no authority.** It removes none of ``BLOCKERS``
+      (``standing_blockers``): it authenticates no author, identity or approval,
+      and shows no write-once history, retention, confirmation, other set,
+      real-host state or attestation.
+    * ``candidate``, ``marker``, ``lock``, ``mounts``, ``host``, ``actors`` and
+      the uid are the caller's statements, and ``clock`` is the caller's. No keeper
+      path is read, no lock is taken or checked, and ``mounts`` is not tied to the
+      table the load read. The review keeps none of them, nor the instant.
+    * A ``PrePublicationSetReview`` checks its own exact types and shape when it
+      is built. **Shape is not origin**: a well-formed one can be built by hand,
+      and the files may differ on disk at once. A later composition needs its own
+      review and must not treat one as proof of either.
 
 Judgement
     ``evidence_set_problems`` is pure and judges stated facts against the one set
@@ -133,7 +175,9 @@ It never returns empty, and the root-only path is not relaxed
     * ``evidence-set-authorship-unauthenticated``: nothing shows who wrote it.
     * ``evidence-set-content-unverified``: this judgement reads no byte, and the
       load verifies none: no digest, manifest, record or approval is checked
-      against anything.
+      against anything. The separate review checks one loaded bundle for
+      consistency with stated values; that removes this blocker from neither, and
+      nothing here is wired to rely on it.
     * ``evidence-set-retention-unproven``: nothing shows the set will be, or has
       been, kept as selected.
     * ``evidence-set-confirmation-uncovered``: TM-8 says no confirmation covers a
@@ -149,12 +193,13 @@ It never returns empty, and the root-only path is not relaxed
     recover or dispose of evidence, or a statement about any host.
 
 Pinned record
-    The digest-pinned trust model is version 6. Version 4 was written before this
+    The digest-pinned trust model is version 7. Version 4 was written before this
     module and said that no observer or judge covers a set object, which this
     module made untrue; version 5 stated what is observed and judged here. Version
     5 said that no loader exists and no file content is read, which the content
-    load made untrue; version 6 states it. Versions 4 and 5 are refused where the
-    pin is read. This module reads no pin.
+    load made untrue; version 6 stated it. Version 6 said that the load has no
+    caller, which the review made untrue; version 7 states it. Versions 4, 5 and 6
+    are refused where the pin is read. This module reads no pin.
 
 Limits
     Not an atomic snapshot: a change made and fully undone between two
@@ -187,7 +232,8 @@ from __future__ import annotations
 import os
 import stat
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 from .rp11_evidence_root import BLOCKERS as _ROOT_BLOCKERS
 from .rp11_evidence_root import evidence_root_problems
@@ -218,8 +264,12 @@ from .rp11_marker_storage_policy import (
     OWNER_GID,
     OWNER_UID,
     SET_FILES,
+    ActorAllowlists,
     EvidenceFile,
+    HostIdentity,
+    LockAcquisition,
     PolicyRefused,
+    pre_publication_problems,
     set_name,
 )
 
@@ -497,6 +547,101 @@ def load_evidence_set(*, activation_id: str, attempt_id: str) -> tuple[EvidenceF
     )
 
 
+# --- semantic review of one loaded bundle ------------------------------------------------
+
+
+def _is_set_name(value: object) -> bool:
+    """Exactly a name the policy's ``set_name`` makes."""
+    if type(value) is not str:
+        return False
+    activation_id, _, attempt_id = value.partition(".")
+    try:
+        return set_name(activation_id, attempt_id) == value
+    except PolicyRefused:
+        return False
+
+
+def _is_loaded_bundle(files: object) -> bool:
+    """The exact form ``load_evidence_set`` returns. The count is checked before
+    any element is examined, and types before any value is compared."""
+    return (
+        type(files) is tuple and len(files) == len(_NAMES)
+        and all(
+            type(one) is EvidenceFile and type(one.name) is str and type(one.raw) is bytes
+            for one in files
+        )
+        and tuple(one.name for one in files) == _NAMES
+        and all(0 < len(one.raw) <= SET_FILES[one.name] for one in files)
+    )
+
+
+def _are_codes(problems: object) -> bool:
+    return type(problems) is tuple and all(type(one) is str and one != "" for one in problems)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PrePublicationSetReview:
+    """The name of one set, one bundle and the problems stated for it. Anything
+    but those exact types and the loader's shape is refused (``PolicyRefused``).
+    **It claims no origin**: building one shows neither that anything was loaded
+    nor that anything was judged. Empty ``problems`` publish nothing and grant no
+    authority."""
+
+    directory_name: str
+    #: The bundle's bytes themselves, kept out of ``repr``.
+    files: tuple[EvidenceFile, ...] = field(repr=False)
+    problems: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not (
+            _is_set_name(self.directory_name) and _is_loaded_bundle(self.files)
+            and _are_codes(self.problems)
+        ):
+            raise PolicyRefused("set-review")
+
+    @property
+    def standing_blockers(self) -> tuple[str, ...]:
+        """``BLOCKERS``, whatever ``problems`` holds. No review removes one."""
+        return BLOCKERS
+
+
+def review_evidence_set_pre_publication(
+    *,
+    activation_id: str,
+    attempt_id: str,
+    candidate: bytes | None,
+    marker: bytes | None,
+    lock: LockAcquisition,
+    host: HostIdentity,
+    mounts: tuple[MountFacts, ...],
+    actors: ActorAllowlists,
+    effective_uid: int,
+    clock: Callable[[], datetime],
+) -> PrePublicationSetReview:
+    """Load the one set these identifiers name, once, and judge exactly what was
+    loaded by the unchanged ``pre_publication_problems``, once, at the instant
+    ``clock`` gives after the load. A refusal to observe, and any other exception,
+    passes through and yields no review. **Empty problems publish nothing, grant no
+    authority and remove no blocker.**"""
+    files = load_evidence_set(activation_id=activation_id, attempt_id=attempt_id)
+    directory_name = set_name(activation_id, attempt_id)
+    problems = pre_publication_problems(
+        files,
+        directory_name=directory_name,
+        candidate=candidate,
+        marker=marker,
+        lock=lock,
+        host=host,
+        mounts=mounts,
+        actors=actors,
+        effective_uid=effective_uid,
+        now=clock(),
+    )
+    return PrePublicationSetReview(
+        directory_name=directory_name, files=files, problems=problems
+    )
+
+
 # --- judgement ---------------------------------------------------------------------------
 
 
@@ -634,8 +779,10 @@ __all__ = [
     "MOUNT_TABLE",
     "SET_UNOBSERVED",
     "EvidenceSetFacts",
+    "PrePublicationSetReview",
     "SetEntryFacts",
     "evidence_set_problems",
     "load_evidence_set",
     "observe_evidence_set",
+    "review_evidence_set_pre_publication",
 ]

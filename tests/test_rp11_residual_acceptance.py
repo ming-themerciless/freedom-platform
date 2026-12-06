@@ -41,6 +41,10 @@ ACCEPTED = COLLECTED + timedelta(seconds=1)
 VERSION_4_SHA256 = "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3"
 #: The digest of version 5 as it was pinned until 2026-12-05 (evidence set content load).
 VERSION_5_SHA256 = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1"
+#: The digest of version 6 as it was pinned until 2026-12-05 (pre-publication set review).
+VERSION_6_SHA256 = "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
+#: The digest pinned now, version 7.
+VERSION_7_SHA256 = "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2"
 
 
 def sha(raw: bytes) -> str:
@@ -154,7 +158,12 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
         # evidence set content load made untrue.
         ("5", VERSION_5_SHA256),
         ("6", VERSION_5_SHA256),
-        ("5", "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"),
+        ("5", VERSION_6_SHA256),
+        # Version 6 as pinned until 2026-12-05: it said the content load has no
+        # caller, which the pre-publication set review made untrue.
+        ("6", VERSION_6_SHA256),
+        ("7", VERSION_6_SHA256),
+        ("6", VERSION_7_SHA256),
     ],
 )
 def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
@@ -167,19 +176,62 @@ def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> 
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
 
 
-def test_the_pin_is_version_6() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/6"
-    assert R.TRUST_MODEL_SHA256 == (
-        "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
-    )
+def test_the_pin_is_version_7() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/7"
+    assert R.TRUST_MODEL_SHA256 == VERSION_7_SHA256
     for superseded in (
         "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
         "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
         VERSION_4_SHA256,
         VERSION_5_SHA256,
+        VERSION_6_SHA256,
     ):
         assert R.TRUST_MODEL_SHA256 != superseded
 
+
+#: Every difference between version 7 and version 6: ``(version 7, version 6)``.
+VERSION_7_EDITS = (
+    (
+        "**Record version:** `rp11-mount-residual-trust-model/7` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n"
+        "2026-12-05 · **Direction:** owner, 2026-11-30\n",
+        "**Record version:** `rp11-mount-residual-trust-model/6` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; version 6, 2026-12-05 ·\n"
+        "**Direction:** owner, 2026-11-30\n",
+    ),
+    (
+        "content load ([content loader handback](rp11-evidence-set-loader-handback.md));\n"
+        "version 7 changes statements of implementation state only, for the pre-publication\n"
+        "semantic review of one loaded set\n"
+        "([set review handback](rp11-evidence-set-prepublication-review-handback.md))\n",
+        "content load ([content loader handback](rp11-evidence-set-loader-handback.md))\n",
+    ),
+    (
+        "\nVersion 7 follows the inert pre-publication semantic review added to the same\n"
+        "module after version 6 was pinned, which calls the content load that version said\n"
+        "had no caller. It changes only one clause of §2 on that load and adds one sentence\n"
+        "of §2 on the review. TM-1 to TM-8, the table and blind spots of §4, §5 and §6 are\n"
+        "byte-identical to version 6, and so are every protection and storage rule, every\n"
+        "refusal and every blocker. The change claims no host observation, no\n"
+        "authentication of any identity or approval, no history, authorship, retention or\n"
+        "confirmation of any set, no other set, no residual evidence and no gate. The pin\n"
+        "changes and the pinned version 6 is refused.\n",
+        "",
+    ),
+    (
+        "nothing they say, removes no blocker and has read no real host, and its only caller\n"
+        "is the review stated next.** A pre-publication semantic review, inert and unwired\n"
+        "in the same module, loads one selected set once and gives exactly the loaded files\n"
+        "to the pure pre-publication judgement of `tools/rp11_marker_storage_policy.py`\n"
+        "with values its caller states; **a result without a problem means only that those\n"
+        "bytes are consistent with each other and with those values at the instant judged: it\n"
+        "authenticates nobody, shows no history, retention, confirmation or host claim,\n"
+        "publishes nothing, removes no blocker, has no caller and has read no real host.**\n"
+        "Protecting an object in this record shows nothing about it.\n",
+        "nothing they say, removes no blocker, has no caller and has read no real host.**\n"
+        "Protecting an object in this record shows nothing about it.\n",
+    ),
+)
 
 #: Every difference between version 6 and version 5: ``(version 6, version 5)``.
 VERSION_6_EDITS = (
@@ -229,17 +281,27 @@ VERSION_6_EDITS = (
 )
 
 
-def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
-    """Undoing exactly these edits gives the bytes version 5 was pinned as."""
-    text = RECORD.read_text(encoding="utf-8")
-    for new, old in VERSION_6_EDITS:
+def undone(text: str, edits) -> str:
+    for new, old in edits:
         assert text.count(new) == 1, new
         text = text.replace(new, old)
-    assert sha(text.encode()) == VERSION_5_SHA256
+    return text
+
+
+def test_version_7_differs_from_version_6_in_the_stated_places_alone() -> None:
+    """Undoing exactly these edits gives the bytes version 6 was pinned as."""
+    text = undone(RECORD.read_text(encoding="utf-8"), VERSION_7_EDITS)
+    assert sha(text.encode()) == VERSION_6_SHA256
+
+
+def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
+    """From version 6 as rebuilt: undoing its edits gives version 5's bytes."""
+    text = undone(RECORD.read_text(encoding="utf-8"), VERSION_7_EDITS)
+    assert sha(undone(text, VERSION_6_EDITS).encode()) == VERSION_5_SHA256
 
 
 #: SHA-256 of each text as it stood in version 3, whose file was
-#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 6. A change to any
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 7. A change to any
 #: is a decision, not a side effect.
 AS_IN_VERSION_3 = {
     "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
@@ -296,10 +358,17 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "**It reads no file content, looks up no other set and has observed no real host.**",
         "nothing shows when or how a set was written, who wrote it, that it is unchanged "
         "or retained, or that any confirmation covers it",
-        # Version 6: loading is stated as it is, and no more.
+        # Versions 6 and 7: loading and the review are stated as they are, no more.
         "A separate content load, inert and unwired in the same module",
-        "**it verifies nothing they say, removes no blocker, has no caller and has read "
-        "no real host.**",
+        "**it verifies nothing they say, removes no blocker and has read no real host, "
+        "and its only caller is the review stated next.**",
+        "A pre-publication semantic review, inert and unwired in the same module, loads "
+        "one selected set once and gives exactly the loaded files to the pure "
+        "pre-publication judgement",
+        "**a result without a problem means only that those bytes are consistent with "
+        "each other and with those values at the instant judged: it authenticates nobody, "
+        "shows no history, retention, confirmation or host claim, publishes nothing, "
+        "removes no blocker, has no caller and has read no real host.**",
     ):
         assert phrase in stated, phrase
     assert set(M.SUBJECTS) == {

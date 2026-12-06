@@ -38,9 +38,11 @@ from tests.test_rp11_activation_marker import (
     pin_version_3,
     pin_version_4,
     pin_version_5,
+    pin_version_6,
     under_version_3,
     under_version_4,
     under_version_5,
+    under_version_6,
 )
 from tests.test_rp11_issuance_policy import EXPIRES, attempt
 from tools import rp11_activation_marker as M
@@ -1027,8 +1029,8 @@ def test_a_naive_first_reading_refuses(made: Setup) -> None:
 @pytest.mark.parametrize(
     ("under", "_pin"),
     [(under_version_3, pin_version_3), (under_version_4, pin_version_4),
-     (under_version_5, pin_version_5)],
-    ids=["version-3", "version-4", "version-5"],
+     (under_version_5, pin_version_5), (under_version_6, pin_version_6)],
+    ids=["version-3", "version-4", "version-5", "version-6"],
 )
 def test_nothing_naming_a_superseded_trust_model_is_published(
     made: Setup, under, _pin, layers, expected
@@ -1045,8 +1047,8 @@ def test_nothing_naming_a_superseded_trust_model_is_published(
 @pytest.mark.parametrize(
     ("under", "pin"),
     [(under_version_3, pin_version_3), (under_version_4, pin_version_4),
-     (under_version_5, pin_version_5)],
-    ids=["version-3", "version-4", "version-5"],
+     (under_version_5, pin_version_5), (under_version_6, pin_version_6)],
+    ids=["version-3", "version-4", "version-5", "version-6"],
 )
 def test_a_superseded_publication_differs_in_the_pin_alone(
     made: Setup, monkeypatch, under, pin

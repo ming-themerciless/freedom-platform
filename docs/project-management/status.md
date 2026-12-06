@@ -1,5 +1,33 @@
 # Project status
 
+## RP-11 pre-publication review of one loaded evidence set — 2026-12-05
+
+**Implemented; Codex independent read-only review complete, no unresolved finding;
+accepted for this inert, unwired composed-review slice only.** Uncommitted, on
+`ef166f4`. `review_evidence_set_pre_publication` in
+`tools/rp11_evidence_set.py` calls `load_evidence_set` once and gives the returned
+tuple itself to the unchanged `pre_publication_problems` once, with a directory name
+derived from the two identifiers and an instant read from an injected clock after
+the load. Observation refusals pass through; semantic refusals are returned problems.
+An empty result publishes nothing and grants no authority;
+`evidence-set-content-unverified`, every other blocker and `HOST_UNATTESTED` remain.
+Trust model `/7` changes implementation-state wording only and is pinned; `/6` is
+refused.
+
+**Codex evidence** (local, unprivileged, `TEST_DATABASE_URL` unset, invented bytes
+and temporary directories only; selections overlap): focused module **1,510
+passed**, related 13-module RP-11 selection **5,959 passed**, scope selection **691
+passed**, each 0 failed, 0 skipped; hook guards all 40; `git diff --check` clean;
+trust-model digest matched the pin. *Superseded history:* at implementation review
+was pending and no `pytest` result existed, because that session could not run it;
+only `sha256sum` and `git diff --check` (clean, tracked files) ran.
+
+No canonical suite, `oracle-test`, real `/proc` observer run, root-owned real set,
+host contact, source acquisition, provisioning, real approval or evidence record or
+identity, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`,
+rehearsal, staging or production. All gates remain.
+[Handback §8](../review/rp11-evidence-set-prepublication-review-handback.md#8-codex-independent-review-and-disposition-2026-12-05).
+
 ## RP-11 evidence set content loader — 2026-12-05
 
 **Implemented; Codex independent read-only review complete, no unresolved finding;

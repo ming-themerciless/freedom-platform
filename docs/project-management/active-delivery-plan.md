@@ -27,6 +27,22 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
+**Pre-publication semantic review of one loaded evidence set (2026-12-05;
+implemented; Codex review complete, accepted for this inert, unwired composed-review
+slice only).** An operation in `tools/rp11_evidence_set.py` loads the selected set
+once and judges that exact bundle with the unchanged `pre_publication_problems`.
+Trust model `/7` is pinned and `/6` refused. Codex found nothing unresolved; its
+local runs passed 1,510 focused, 5,959 related and 691 scope checks (overlapping; 0
+failed, 0 skipped), superseding the earlier "review pending, tests not run" state,
+which is history. This entry supersedes, for this composition only, the "no semantic
+validation step" statements below, which stay as history. No writer, publication,
+disposal, recovery, revocation, authentication or wiring. No canonical suite,
+`oracle-test`, real `/proc` observer run, root-owned real set, host contact, source
+acquisition, provisioning, real approval or evidence record or identity, A-2/AUTH,
+SA-2 build or install, service activation, `run_pass_a`, rehearsal, staging or
+production. All blockers, gates and `HOST_UNATTESTED` remain.
+[Handback §8](../review/rp11-evidence-set-prepublication-review-handback.md#8-codex-independent-review-and-disposition-2026-12-05).
+
 **Evidence set content loader (2026-12-05; implemented; Codex review complete,
 accepted for this inert slice only).** A separate `load_evidence_set` in the inert, unwired
 `tools/rp11_evidence_set.py` loads the bytes of the one selected set after its

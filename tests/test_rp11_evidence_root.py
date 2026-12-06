@@ -1053,7 +1053,7 @@ def test_the_module_reads_no_content_writes_nothing_and_has_one_unwired_importer
 
 def test_the_pinned_record_protects_the_evidence_root_and_that_clears_nothing() -> None:
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/6"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/7"
     assert hashlib.sha256(raw).hexdigest() == R.TRUST_MODEL_SHA256
     protected = " ".join(raw.decode("utf-8").split("\n## 2. ")[1].split("\n## 3. ")[0].split())
     assert f"activation evidence root `{SELECTED}` and its chain" in protected

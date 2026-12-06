@@ -1,5 +1,12 @@
 # RP-11 evidence set content loader — handback
 
+*Later change (2026-12-05): this slice was committed at `ef166f4`. A pre-publication
+semantic review in the same module now calls the load, and trust model `/7`
+replaced `/6`
+([set review handback](rp11-evidence-set-prepublication-review-handback.md)). The
+"no semantic validator", "no caller" and pin statements below are history for the
+module; they remain true of the load itself, which calls no validator.*
+
 2026-12-05 · Implementer: Claude · **Codex independent read-only review complete,
 no unresolved finding: accepted for this inert, unwired content-loader slice only**
 (§7, with Codex's test evidence). Uncommitted. The earlier "pending review" and

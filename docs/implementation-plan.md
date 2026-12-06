@@ -2590,7 +2590,21 @@ not authority.*
 (`oracle-test`) are authorized. Production and staging mutation, real secrets and
 real player data remain outside that authority.
 
-**Latest RP-11 slice (2026-12-05): inert evidence set content loader.** Implemented
+**Latest RP-11 slice (2026-12-05): inert pre-publication semantic review of one
+loaded evidence set.** Implemented and unwired; **Codex independent read-only
+review complete, no unresolved finding, accepted for this slice only.** Codex's
+local runs passed 1,510 focused, 5,959 related and 691 scope checks (overlapping; 0
+failed, 0 skipped), superseding the earlier "review pending, no test run" state,
+which is history. No canonical suite, `oracle-test`, real `/proc` observer run,
+root-owned real set, host contact, source acquisition, provisioning, real approval
+or evidence record or identity, A-2/AUTH, SA-2 build or install, service activation,
+`run_pass_a`, rehearsal, staging or production. It composes the content load with
+the unchanged pure policy, publishes nothing, removes no blocker or
+`HOST_UNATTESTED` and closes no gate. Trust model `/7` supersedes the `/6` and
+"load has no caller" statements below.
+[Handback §8](review/rp11-evidence-set-prepublication-review-handback.md#8-codex-independent-review-and-disposition-2026-12-05).
+
+**Earlier RP-11 slice (2026-12-05): inert evidence set content loader.** Implemented
 and unwired; **Codex independent read-only review complete, no unresolved finding,
 accepted for this slice only.** Codex's local runs passed 1,377 focused, 5,801
 related and 691 scope checks (overlapping; 0 failed, 0 skipped), superseding the

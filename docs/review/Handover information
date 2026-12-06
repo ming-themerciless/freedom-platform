@@ -18,9 +18,21 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
-**Latest slice (2026-12-05): evidence set content loader. Codex independent
+**Latest slice (2026-12-05): pre-publication semantic review of one loaded
+evidence set. Codex independent read-only review complete, no unresolved finding;
+accepted for this inert, unwired composed-review slice only.** Uncommitted, on
+`ef166f4`. `review_evidence_set_pre_publication` in `tools/rp11_evidence_set.py`
+loads the selected set once and gives that exact tuple to the unchanged
+`pre_publication_problems`. Empty problems publish nothing and remove no blocker.
+Trust model `/7` (implementation-state wording only) is pinned; `/6` is refused.
+Codex: focused module 1,510 passed, related selection 5,959 passed, scope selection
+691 passed (overlapping; 0 failed, 0 skipped). All gates and `HOST_UNATTESTED`
+remain.
+[Handback §8](rp11-evidence-set-prepublication-review-handback.md#8-codex-independent-review-and-disposition-2026-12-05).
+
+**Earlier slice (2026-12-05): evidence set content loader. Codex independent
 read-only review complete, no unresolved finding; accepted for this inert, unwired
-slice only.** Uncommitted. A separate
+slice only.** Committed at `ef166f4`. A separate
 `load_evidence_set` in `tools/rp11_evidence_set.py` returns the bytes of the one
 selected set only after its metadata passes the fixed policy; it verifies nothing
 and removes no blocker. Trust model `/6` (implementation-state wording only) is
@@ -345,6 +357,57 @@ Claude session could not reach `oracle-test` (documented sandbox SSH artifact), 
 parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
+
+**Pre-publication semantic review of one loaded evidence set (2026-12-05): Codex
+independent read-only review complete; accepted for this inert, unwired
+composed-review slice only.** No unresolved implementation, safety, security,
+trust-model, scope or documentation finding. This supersedes the "review pending"
+and "no `pytest` result" states of this slice, which are history: the implementation
+session could run no `pytest`.
+
+Claude composed
+`load_evidence_set` with the unchanged `pre_publication_problems` in the inert,
+unwired `tools/rp11_evidence_set.py`: each called once, the loaded tuple passed
+itself, the directory name derived from the two identifiers, the instant read from
+an injected clock after the load, every other value forwarded unaltered. The result,
+`PrePublicationSetReview`, holds the name, that tuple and the problems, and always
+reports every blocker as standing. Observation refusals pass through. Trust model
+`/7` is pinned and `/6` refused.
+
+* **Codex evidence**, final implementation tree, before this documentation-only
+  update; local, unprivileged, `TEST_DATABASE_URL` unset, invented bytes and
+  temporary directories only: focused `tests/test_rp11_evidence_set.py` **1,510
+  passed** in 4.32s; related 13-module RP-11 selection **5,959 passed** in 28.37s;
+  scope selection **691 passed** in 2.24s; each 0 failed, 0 skipped (selections
+  overlap; both listed in
+  [handback §5](rp11-evidence-set-prepublication-review-handback.md#5-verification)).
+  Hook guards all 40 (26 refused, 14 allowed); `git diff --check` clean;
+  trust-model SHA-256
+  `98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2` independently
+  matched the pin.
+* **Reviewed:** exactly one load, then the clock, then exactly one unchanged
+  semantic-policy call; the exact loaded tuple judged and retained; fixed derived
+  directory name; every other policy input forwarded without substitution;
+  observation exceptions remain exceptions and semantic problems remain returned
+  problems; exact immutable result shape with content excluded from `repr`; a
+  hand-built shape is explicitly not origin; metadata observer and loader behaviors
+  unchanged; no duplicated rule, writer, keeper read, lock acquisition,
+  authentication, wiring or side effect; trust model `/7` differs from `/6` only in
+  implementation-state wording and `/6` is refused.
+* *Superseded history:* at implementation no `pytest` result existed for this tree,
+  because the session's permission mode required approval; only `sha256sum` and
+  `git diff --check` ran, and Codex review was pending.
+* Uncommitted.
+* **Remaining:** every blocker, including `evidence-set-content-unverified` and
+  `HOST_UNATTESTED`, and every gate. No writer, publication, disposal, recovery,
+  revocation, authentication or wiring.
+* **Not done:** no canonical suite, `oracle-test`, real `/proc` observer run,
+  root-owned real set, host contact, source acquisition, provisioning, real
+  approval or evidence record or identity, A-2/AUTH, SA-2 build or install, service
+  activation, `run_pass_a`, rehearsal, staging or production.
+
+The entry below is the previous slice; its "no semantic validator" and `/6` pin
+statements are history.
 
 **Evidence set content loader (2026-12-05): Codex independent read-only review
 complete; accepted for this inert, unwired slice only.** No unresolved

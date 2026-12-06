@@ -30,7 +30,8 @@ Time, and what the activation act is
     attempt start <= candidate read-back <= observation start <= observation end
     <= attestation <= ``now`` < candidate expiry. **TM-7 ends at the observation
     end**, the last observation before the marker (trust-model record version 3,
-    unchanged in the pinned version 6). A record naming version 3, 4 or 5 is refused.
+    unchanged in the pinned version 7). A record naming version 3, 4, 5 or 6 is
+    refused.
     The act of activation is the trusted, atomic publication of the marker bytes,
     **which this module does not perform, observe or define**; the unwired
     ``rp11_marker_publication`` is a precursor of it. The marker states

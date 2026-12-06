@@ -3,7 +3,9 @@
 **Review precursor. Not wired, not covered, not authority.** Its only importers are
 the equally unwired ``rp11_evidence_root``, which reads its selected evidence root
 constants, and ``rp11_evidence_set``, which reads its evidence set selections and
-which nothing imports. It has no command line, caller or startup hook. It performs no I/O: it
+which nothing imports, and the equally unwired ``rp11_evidence_set_writer``, which
+reads its selections and authority and which nothing imports. It has no command
+line, caller or startup hook. It performs no I/O: it
 reads no file, clock, environment or process, writes, creates and removes
 nothing, and takes bytes and instants as arguments. **No directory, lock,
 candidate, marker, evidence, approval, identity or retained set exists**, and it
@@ -31,7 +33,7 @@ Storage (selected, not observed)
     remote hosts, shares or users, so it is not public: the root and each set
     directory ``0700``, each file ``0400`` (as TM-8 describes). Every ancestor of
     both is root-owned and not group- or world-writable, with no sticky
-    exception. Version 8 of the pinned trust-model record names the root and every
+    exception. Version 9 of the pinned trust-model record names the root and every
     set as protected objects and states this selection in TM-8, with the further
     requirements that the root and each set directory have no POSIX access or
     default ACL, and that each set file be a regular file without a POSIX ACL and
@@ -96,8 +98,10 @@ Order a later writer is to follow, under one unbroken ``LOCK_EX``
     evidence root (TM-8 covers only bytes kept by the observation); confirmation;
     core assembled; owner asked; set written to a private staging directory,
     synced and named without replacing; named set read again and judged by
-    ``pre_publication_problems``; marker published. **No such writer exists.**
-    The unwired publisher has none of the owner or evidence steps.
+    ``pre_publication_problems``; marker published. **No orchestrating writer
+    exists.** The unwired ``rp11_evidence_set_writer`` performs only the staging,
+    sync, no-replace naming and read-back of one set, takes no lock and judges
+    nothing; the unwired publisher has none of the owner or evidence steps.
 
 The existing 30-second window
     ``MAX_OBSERVATION_TO_PUBLICATION`` is the publisher's reviewed bound, held
@@ -132,7 +136,8 @@ Retention
     ``DISPOSAL_UNDEFINED``: disposal needs a later attended, reviewed procedure.
 
 Not done here
-    Authentication of any identity, provisioning, a storage writer or loader,
+    Authentication of any identity, provisioning, any wiring of the unwired storage
+    writer precursor or of a loader,
     metadata, ACL or mount judgement of the evidence root (**required before any
     writer, loader or recovery is wired to it**; the unwired ``rp11_evidence_root``
     and ``rp11_evidence_set`` state them for the root and for one set, keep their

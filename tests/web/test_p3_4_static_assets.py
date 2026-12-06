@@ -1057,6 +1057,16 @@ PERMITTED_RP11_EVIDENCE_SET_PRECURSOR = frozenset({
 })
 
 
+#: The RP-11 evidence set writer **review precursor** (2026-12-06): an unwired
+#: write-once, no-replace storage mechanism for one set, which nothing imports,
+#: which judges no content, takes no lock and is tested only against fakes and
+#: temporary synthetic trees; declaring it permits its presence for review and
+#: grants no host write. One file, not a prefix.
+PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR = frozenset({
+    "tools/rp11_evidence_set_writer.py",
+})
+
+
 #: The Route 3 manager/Polkit adapter slice (active delivery plan, 2026-10-12):
 #: an application-owned boundary and its system-bus adapter. It is inactive in
 #: bot, web and worker production configuration; only the controlled `start` and
@@ -1335,6 +1345,8 @@ def scope_violation(path: str) -> str | None:
     if path in PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR:
         return None
     if path in PERMITTED_RP11_EVIDENCE_SET_PRECURSOR:
+        return None
+    if path in PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR:
         return None
     if path.startswith("adapters/web/templates/"):
         if path in PERMITTED_TEMPLATES:
@@ -1704,6 +1716,26 @@ def test_the_rp11_evidence_set_precursor_allowlist_is_narrow() -> None:
         assert scope_violation(neighbour) is not None, neighbour
 
 
+def test_the_rp11_evidence_set_writer_precursor_allowlist_is_narrow() -> None:
+    """One exact module, in its own list, and no neighbour of it is permitted."""
+    precursor = frozenset({"tools/rp11_evidence_set_writer.py"})
+    assert PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR == precursor
+    assert scope_violation("tools/rp11_evidence_set_writer.py") is None
+    for name, allowlist in PRODUCTION_ALLOWLISTS.items():
+        if name != "PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR":
+            assert not (precursor & allowlist), name
+    for neighbour in (
+        "tools/rp11_evidence_set_writer_extra.py",
+        "tools/rp11_evidence_set_writer/__init__.py",
+        "tools/rp11_evidence_set_write.py",
+        "tools/rp11_evidence_set_recovery.py",
+        "tools/rp11_evidence_set_disposal.py",
+        "tools/rp11_evidence_writer.py",
+        "tools/rp11_marker_storage_writer.py",
+    ):
+        assert scope_violation(neighbour) is not None, neighbour
+
+
 def test_the_rp11_a3_projection_precursor_allowlist_is_narrow() -> None:
     """One exact module, in its own list, and no neighbour of it is permitted."""
     precursor = frozenset({"tools/rp11_a3_projection.py"})
@@ -1838,6 +1870,9 @@ PRODUCTION_ALLOWLISTS = {
     ),
     "PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR": PERMITTED_RP11_EVIDENCE_ROOT_PRECURSOR,
     "PERMITTED_RP11_EVIDENCE_SET_PRECURSOR": PERMITTED_RP11_EVIDENCE_SET_PRECURSOR,
+    "PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR": (
+        PERMITTED_RP11_EVIDENCE_SET_WRITER_PRECURSOR
+    ),
 }
 
 

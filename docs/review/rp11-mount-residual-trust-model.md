@@ -1,8 +1,8 @@
 # RP-11 mount residual trust model
 
-**Record version:** `rp11-mount-residual-trust-model/8` · **Drafter:** Claude,
+**Record version:** `rp11-mount-residual-trust-model/9` · **Drafter:** Claude,
 2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,
-2026-12-05; version 8, 2026-12-06 · **Direction:** owner, 2026-11-30
+2026-12-05; versions 8 and 9, 2026-12-06 · **Direction:** owner, 2026-11-30
 ([mount residual handback §5](rp11-mount-residual-handback.md#5-decision-needed),
 option 1) and 2026-12-03 ([version 4 handback](rp11-trust-model-v4-handback.md));
 version 5 corrects statements of implementation state only, on Codex review R1 of
@@ -14,7 +14,10 @@ semantic review of one loaded set
 ([set review handback](rp11-evidence-set-prepublication-review-handback.md));
 version 8 changes statements of implementation state only, for the
 retained-activation semantic review of one loaded set
-([retained set review handback](rp11-evidence-set-retained-review-handback.md))
+([retained set review handback](rp11-evidence-set-retained-review-handback.md));
+version 9 changes statements of implementation state only, for the write-once
+evidence set writer precursor
+([evidence set writer handback](rp11-evidence-set-writer-handback.md))
 
 Version 2 corrects TM-1, TM-2, TM-5 and one row of §4 after Codex review R1 of
 version 1. Version 3 follows the owner's decision of 2026-11-30 that a release may
@@ -73,6 +76,19 @@ change claims no host observation, no authentication of any identity or approval
 no history, authorship, retention or confirmation of any set, no other set, no
 held lock, no publication, no recovery eligibility, no residual evidence and no
 gate. The pin changes and the pinned version 7 is refused.
+
+Version 9 follows the inert write-once evidence set writer precursor
+(`tools/rp11_evidence_set_writer.py`), which exists after version 8 was pinned and
+which that version therefore said did not exist. It changes only one added sentence
+of §2 and the first clause of the closing statement of TM-8 on what exists, which is
+an assumption of implementation state and is not byte-identical to version 8. TM-1
+to TM-7, the table and blind spots of §4, §5 and §6 and the rest of TM-8 are
+byte-identical to version 8. Only wording of implementation state changes: every
+protection, storage rule, requirement, refusal, blocker and gate is unchanged in
+substance. The change claims no host observation, no authentication of any
+identity or approval, no real set written, no history, authorship, retention or
+confirmation of any set, no other set, no held lock, no publication, no residual
+evidence and no gate. The pin changes and the pinned version 8 is refused.
 
 `tools/rp11_residual_acceptance.py` pins the SHA-256 of this file. Any edit is a
 different record: the pin, and normally the version, must change, and acceptance
@@ -133,8 +149,15 @@ retained-activation judgement of the same policy with values its caller states;
 other and with those values, and unexpired at the instant judged: it authenticates
 nobody, shows no history, retention, confirmation, host claim, held lock, earlier
 publication or recovery eligibility, adopts, recovers and publishes nothing,
-removes no blocker, has no caller and has read no real host.** Protecting an
-object in this record shows nothing about it.
+removes no blocker, has no caller and has read no real host.**
+A write-once storage writer precursor, inert and unwired in its own module
+`tools/rp11_evidence_set_writer.py`, writes the 17 files of one selected set to a
+private staging directory and names it without replacing; **it checks no meaning of
+what it writes and may write syntactically valid but semantically invalid bytes, it
+takes no lock, removes no blocker, has no caller, has written no real set and has
+read no real host, and a completed write shows only that invocation's storage
+mechanics: not authorship, write-once history, retention, confirmation, any other
+set or any host claim.** Protecting an object in this record shows nothing about it.
 
 ## 3. Assumptions
 
@@ -271,8 +294,9 @@ real host**. No hard-link count is stated for a directory.
   revocation, a manual-recovery or incident hold forbids disposal, and no deletion
   or disposal procedure exists.
 
-**No writer exists, the only loader is the unwired content load of §2, none of
-these objects is provisioned, none has been observed on a real host, and nothing
+**The only writer is the unwired write-once writer precursor of §2 and the only
+loader is the unwired content load of §2; none of these objects is provisioned,
+none has been observed on a real host, no real set has been written, and nothing
 saves these bytes today.** This assumption is confirmed only as of the
 confirmation observation, for bytes already kept then. In the selected order the
 snapshot and acceptance are kept under the evidence root by then and the named

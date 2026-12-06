@@ -3571,16 +3571,18 @@ def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refu
     this module made untrue. Version 5 said no loader exists, which the content load
     made untrue. Version 6 said the load has no caller, which the pre-publication
     review made untrue. Version 7 said that review is its only caller, which the
-    retained review made untrue. Version 8 says what is observed, judged, loaded and
-    reviewed here."""
-    pin = "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c"
+    retained review made untrue. Version 8 said no writer exists, which the unwired
+    writer precursor made untrue. Version 9 says what is observed, judged, loaded,
+    reviewed and written here."""
+    pin = "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e"
     superseded = (
         "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3",
         "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1",
         "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0",
         "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2",
+        "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c",
     )
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/8"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
     assert R.TRUST_MODEL_SHA256 == pin
     assert pin not in superseded
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
@@ -3609,7 +3611,17 @@ def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refu
         "pre-publication judgement"
     ) in text
     assert "publishes nothing, removes no blocker, has no caller" in text
-    assert "No writer exists, the only loader is the unwired content load of §2" in text
+    assert "No writer exists" not in text
+    assert (
+        "**The only writer is the unwired write-once writer precursor of §2 and the only "
+        "loader is the unwired content load of §2; none of these objects is provisioned, "
+        "none has been observed on a real host, no real set has been written, and nothing "
+        "saves these bytes today.**"
+    ) in text
+    assert (
+        "A write-once storage writer precursor, inert and unwired in its own module "
+        "`tools/rp11_evidence_set_writer.py`"
+    ) in text
     # What the record now says, each held to the module's own selection.
     assert (
         "The evidence set observer reads, for **one** set that a caller selects by "

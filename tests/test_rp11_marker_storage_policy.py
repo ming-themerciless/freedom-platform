@@ -421,8 +421,9 @@ def test_the_record_states_the_selected_paths_owners_modes_and_object_rules() ->
 def test_the_record_states_policy_and_claims_no_observation_or_confirmation() -> None:
     stated = " ".join(tm_8().split())
     for phrase in (
-        "**No writer exists, the only loader is the unwired content load of §2, none of "
-        "these objects is provisioned, none has been observed on a real host, and nothing "
+        "**The only writer is the unwired write-once writer precursor of §2 and the only "
+        "loader is the unwired content load of §2; none of these objects is provisioned, "
+        "none has been observed on a real host, no real set has been written, and nothing "
         "saves these bytes today.**",
         "confirmed only as of the confirmation observation, for bytes already kept then",
         "**no confirmation covers a named set directory or its files**",
@@ -1395,10 +1396,12 @@ def test_the_module_is_pure_builds_no_record_and_has_only_one_unwired_importer()
         target = ROOT / relative
         for path in [target] if target.is_file() else target.rglob("*.py"):
             # Its importers are the evidence root observer
-            # (``test_rp11_evidence_root.py``) and the evidence set observer,
-            # which nothing imports (``test_rp11_evidence_set.py``).
+            # (``test_rp11_evidence_root.py``), the evidence set observer, which
+            # nothing imports (``test_rp11_evidence_set.py``), and the evidence set
+            # writer, which nothing imports (``test_rp11_evidence_set_writer.py``).
             importers = (
                 ROOT / "tools/rp11_evidence_root.py", ROOT / "tools/rp11_evidence_set.py",
+                ROOT / "tools/rp11_evidence_set_writer.py",
             )
             if path in (MODULE, *importers) or "__pycache__" in path.parts:
                 continue

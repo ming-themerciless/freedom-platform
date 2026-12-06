@@ -45,8 +45,10 @@ VERSION_5_SHA256 = "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c
 VERSION_6_SHA256 = "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0"
 #: The digest of version 7 as it was pinned until 2026-12-06 (retained set review).
 VERSION_7_SHA256 = "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2"
-#: The digest pinned now, version 8.
+#: The digest of version 8 as it was pinned until 2026-12-06 (evidence set writer).
 VERSION_8_SHA256 = "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c"
+#: The digest pinned now, version 9.
+VERSION_9_SHA256 = "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e"
 
 
 def sha(raw: bytes) -> str:
@@ -171,6 +173,15 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
         ("7", VERSION_7_SHA256),
         ("8", VERSION_7_SHA256),
         ("7", VERSION_8_SHA256),
+        # Version 8 as pinned until 2026-12-06: it said no writer exists, which the
+        # unwired evidence set writer precursor made untrue.
+        ("8", VERSION_8_SHA256),
+        ("9", VERSION_8_SHA256),
+        ("8", VERSION_9_SHA256),
+        # Version 9 as first drafted (Codex R2 documentation-integrity finding): its
+        # version paragraph called every TM-8 assumption byte-identical to version 8.
+        # Never accepted, and no longer the pin.
+        ("9", "a85a048e7f5b8aa6a030fd25bf8dfcfec94269609bc850778763b113f1746ef9"),
     ],
 )
 def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
@@ -183,9 +194,9 @@ def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> 
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
 
 
-def test_the_pin_is_version_8() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/8"
-    assert R.TRUST_MODEL_SHA256 == VERSION_8_SHA256
+def test_the_pin_is_version_9() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
+    assert R.TRUST_MODEL_SHA256 == VERSION_9_SHA256
     for superseded in (
         "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
         "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
@@ -193,9 +204,66 @@ def test_the_pin_is_version_8() -> None:
         VERSION_5_SHA256,
         VERSION_6_SHA256,
         VERSION_7_SHA256,
+        VERSION_8_SHA256,
     ):
         assert R.TRUST_MODEL_SHA256 != superseded
 
+
+#: Every difference between version 9 and version 8: ``(version 9, version 8)``.
+VERSION_9_EDITS = (
+    (
+        "**Record version:** `rp11-mount-residual-trust-model/9` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n"
+        "2026-12-05; versions 8 and 9, 2026-12-06 · **Direction:** owner, 2026-11-30\n",
+        "**Record version:** `rp11-mount-residual-trust-model/8` · **Drafter:** Claude,\n"
+        "2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n"
+        "2026-12-05; version 8, 2026-12-06 · **Direction:** owner, 2026-11-30\n",
+    ),
+    (
+        "([retained set review handback](rp11-evidence-set-retained-review-handback.md));\n"
+        "version 9 changes statements of implementation state only, for the write-once\n"
+        "evidence set writer precursor\n"
+        "([evidence set writer handback](rp11-evidence-set-writer-handback.md))\n",
+        "([retained set review handback](rp11-evidence-set-retained-review-handback.md))\n",
+    ),
+    (
+        "\nVersion 9 follows the inert write-once evidence set writer precursor\n"
+        "(`tools/rp11_evidence_set_writer.py`), which exists after version 8 was pinned and\n"
+        "which that version therefore said did not exist. It changes only one added sentence\n"
+        "of §2 and the first clause of the closing statement of TM-8 on what exists, which is\n"
+        "an assumption of implementation state and is not byte-identical to version 8. TM-1\n"
+        "to TM-7, the table and blind spots of §4, §5 and §6 and the rest of TM-8 are\n"
+        "byte-identical to version 8. Only wording of implementation state changes: every\n"
+        "protection, storage rule, requirement, refusal, blocker and gate is unchanged in\n"
+        "substance. The change claims no host observation, no authentication of any\n"
+        "identity or approval, no real set written, no history, authorship, retention or\n"
+        "confirmation of any set, no other set, no held lock, no publication, no residual\n"
+        "evidence and no gate. The pin changes and the pinned version 8 is refused.\n",
+        "",
+    ),
+    (
+        "removes no blocker, has no caller and has read no real host.**\n"
+        "A write-once storage writer precursor, inert and unwired in its own module\n"
+        "`tools/rp11_evidence_set_writer.py`, writes the 17 files of one selected set to a\n"
+        "private staging directory and names it without replacing; **it checks no meaning of\n"
+        "what it writes and may write syntactically valid but semantically invalid bytes, it\n"
+        "takes no lock, removes no blocker, has no caller, has written no real set and has\n"
+        "read no real host, and a completed write shows only that invocation's storage\n"
+        "mechanics: not authorship, write-once history, retention, confirmation, any other\n"
+        "set or any host claim.** Protecting an object in this record shows nothing about it.\n",
+        "removes no blocker, has no caller and has read no real host.** Protecting an\n"
+        "object in this record shows nothing about it.\n",
+    ),
+    (
+        "**The only writer is the unwired write-once writer precursor of §2 and the only\n"
+        "loader is the unwired content load of §2; none of these objects is provisioned,\n"
+        "none has been observed on a real host, no real set has been written, and nothing\n"
+        "saves these bytes today.** This assumption is confirmed only as of the\n",
+        "**No writer exists, the only loader is the unwired content load of §2, none of\n"
+        "these objects is provisioned, none has been observed on a real host, and nothing\n"
+        "saves these bytes today.** This assumption is confirmed only as of the\n",
+    ),
+)
 
 #: Every difference between version 8 and version 7: ``(version 8, version 7)``.
 VERSION_8_EDITS = (
@@ -348,12 +416,21 @@ def undone(text: str, edits) -> str:
     return text
 
 
+def as_version_8() -> str:
+    return undone(RECORD.read_text(encoding="utf-8"), VERSION_9_EDITS)
+
+
 def as_version_7() -> str:
-    return undone(RECORD.read_text(encoding="utf-8"), VERSION_8_EDITS)
+    return undone(as_version_8(), VERSION_8_EDITS)
+
+
+def test_version_9_differs_from_version_8_in_the_stated_places_alone() -> None:
+    """Undoing exactly these edits gives the bytes version 8 was pinned as."""
+    assert sha(as_version_8().encode()) == VERSION_8_SHA256
 
 
 def test_version_8_differs_from_version_7_in_the_stated_places_alone() -> None:
-    """Undoing exactly these edits gives the bytes version 7 was pinned as."""
+    """From version 8 as rebuilt: undoing its edits gives version 7's bytes."""
     assert sha(as_version_7().encode()) == VERSION_7_SHA256
 
 
@@ -369,7 +446,7 @@ def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
 
 
 #: SHA-256 of each text as it stood in version 3, whose file was
-#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 8. A change to any
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 9. A change to any
 #: is a decision, not a side effect.
 AS_IN_VERSION_3 = {
     "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
@@ -426,7 +503,8 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "**It reads no file content, looks up no other set and has observed no real host.**",
         "nothing shows when or how a set was written, who wrote it, that it is unchanged "
         "or retained, or that any confirmation covers it",
-        # Versions 6 to 8: loading and the reviews are stated as they are, no more.
+        # Versions 6 to 9: loading, the reviews and the writer are stated as they are,
+        # no more.
         "A separate content load, inert and unwired in the same module",
         "**it verifies nothing they say, removes no blocker and has read no real host, "
         "and its only callers are the two reviews stated next.**",
@@ -439,6 +517,14 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "held lock, earlier publication or recovery eligibility, adopts, recovers and "
         "publishes nothing, removes no blocker, has no caller and has read no real "
         "host.**",
+        "A write-once storage writer precursor, inert and unwired in its own module "
+        "`tools/rp11_evidence_set_writer.py`, writes the 17 files of one selected set to a "
+        "private staging directory and names it without replacing",
+        "**it checks no meaning of what it writes and may write syntactically valid but "
+        "semantically invalid bytes, it takes no lock, removes no blocker, has no caller, "
+        "has written no real set and has read no real host, and a completed write shows "
+        "only that invocation's storage mechanics: not authorship, write-once history, "
+        "retention, confirmation, any other set or any host claim.**",
         "A pre-publication semantic review, inert and unwired in the same module, loads "
         "one selected set once and gives exactly the loaded files to the pure "
         "pre-publication judgement",
@@ -472,6 +558,46 @@ def test_a_superseded_acceptance_stops_the_issuance_judgement_too(version, diges
     assert P.publication_problems(issue(mount_residual=old), now=NOW) == (
         "mount-residual-trust-model", "mount-residual-host-unattested",
     )
+
+
+def test_version_9_states_the_writer_as_it_is_and_no_more() -> None:
+    """The record says an unwired storage precursor exists and claims nothing it does
+    not show: no meaning, lock, real set, host, history or gate."""
+    text = " ".join(RECORD.read_text(encoding="utf-8").split())
+    for phrase in (
+        "Version 9 follows the inert write-once evidence set writer precursor",
+        "changes only one added sentence of §2 and the first clause of the closing "
+        "statement of TM-8 on what exists, which is an assumption of implementation "
+        "state and is not byte-identical to version 8",
+        "TM-1 to TM-7, the table and blind spots of §4, §5 and §6 and the rest of TM-8 "
+        "are byte-identical to version 8",
+        "Only wording of implementation state changes: every protection, storage rule, "
+        "requirement, refusal, blocker and gate is unchanged in substance",
+        "no host observation, no authentication of any identity or approval, no real set "
+        "written, no history, authorship, retention or confirmation of any set, no other "
+        "set, no held lock, no publication, no residual evidence and no gate",
+        "The pin changes and the pinned version 8 is refused.",
+        "**The only writer is the unwired write-once writer precursor of §2 and the only "
+        "loader is the unwired content load of §2; none of these objects is provisioned, "
+        "none has been observed on a real host, no real set has been written, and nothing "
+        "saves these bytes today.**",
+        "**no confirmation covers a named set directory or its files**",
+        "**This states assumptions, not observations.** No host was read to write it.",
+    ):
+        assert phrase in text, phrase
+    # Codex R2: the changed TM-8 assumption is not claimed byte-identical.
+    paragraph = text.split("Version 9 follows", 1)[1].split("`tools/rp11_residual", 1)[0]
+    assert "and so are every assumption and requirement of TM-8" not in paragraph
+    assert "every assumption and requirement of TM-8" not in paragraph
+    # The sentences version 8 could not keep true.
+    for stale in (
+        "**No writer exists, the only loader",
+        "No writer exists",
+    ):
+        assert stale not in text, stale
+    # Nothing the writer does is stated as an acceptance, a pin or a removed blocker.
+    for claim in ("writer removes", "writer authenticates", "writer verifies"):
+        assert claim not in text, claim
 
 
 def test_version_5_states_only_the_observers_that_exist() -> None:

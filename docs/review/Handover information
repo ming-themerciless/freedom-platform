@@ -18,7 +18,53 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
-**Latest slice (2026-12-06): retained-activation semantic review of one loaded
+**Latest slice (2026-12-06): inert write-once evidence set writer precursor. Codex
+R1 and R2 (documentation integrity) remediated; Codex final independent read-only
+re-review found no unresolved finding; accepted for this inert, unwired slice only.
+No gate closed.** Uncommitted, on `0c957c4`.
+`tools/rp11_evidence_set_writer.py` writes the 17 files of one selected set to a
+private staging directory and names it with `renameat2(RENAME_NOREPLACE)` (no
+fallback). It judges no content, takes no lock, has no caller and removes no
+blocker. Codex R1: the test harness patched `W.Syscalls` while its methods called
+`W.Syscalls.open`, so 128 failed; and the trust-model `/9` transition left 8 tests
+unupdated. Both fixed (writer code unchanged): the harness keeps the real class, and
+`/9` is now tested with exact reconstruction of `/8` and every
+older digest, plus refusal of `/8`. Codex R2 (documentation integrity): the `/9`
+version paragraph claimed every TM-8 assumption byte-identical to `/8` although
+`/9` changed the first clause of TM-8's closing statement, itself an assumption. The
+paragraph (and the writer handback §2) now says that clause is not byte-identical,
+the rest of TM-8, TM-1 to TM-7, §4, §5 and §6 are, and every protection, storage
+rule, requirement, refusal, blocker and gate is unchanged in substance. `/9`'s pin moved to `14a92ca8…b63e`
+(`14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e`, final) with
+the exact-wording tests and reconstruction updated; `/8` and older digests still
+reconstruct byte for byte. Independent inspection added six tests after
+mutation checks found seven test gaps and no writer defect. Pre-final (historical) Claude evidence, not the final tree; repository
+host, unprivileged, synthetic only: writer module 215 passed; 8-module related
+selection 4,247 passed; all `tests/test_rp11_*.py` with the scope guard and layout
+tests 10,806 passed, 21 skipped (reasons printed; run module by module because a
+combined run hit the shared `/tmp` quota, plus one refusal case added since); hook guards 40 of 40;
+`git diff --check` clean. Not the canonical suites; no `oracle-test`, host contact
+or other operational act; the real `root:root` path was not exercised. All gates
+and `HOST_UNATTESTED` remain. Trust model `/9` supersedes the `/8` and "no writer
+exists" statements below.
+
+**Final Codex disposition (exact current tree):** no unresolved implementation,
+test, scope, trust-model, documentation, security or safety finding. The R2 Claude
+session was interrupted after its coherent edits but before the handback; Codex
+independently validated the preserved tree. Codex's results: writer module **215
+passed** in 8.25s; the exact eight related modules after the R2 repin **4,247
+passed** in 20.60s; all `tests/test_rp11_*.py` plus the scope guard and filesystem
+layout tests **10,807 passed, 21 skipped** in 74.04s (skips exactly the documented
+`RLIMIT_NOFILE` 2, unprovisioned `RP11_LAUNCH_BUILD_ROOT` 16, opt-in host `Test`
+measurement 2, real-root 1); hook guards **40 of 40**; trust-model `sha256sum`
+`14a92ca8…b63e` matches the pin; `git diff --check` clean. **Accepted for this inert,
+unwired slice only; no gate closes, every blocker (including
+`evidence-set-content-unverified`) and `HOST_UNATTESTED` remain.** Not claimed:
+canonical suites, `oracle-test`, root-owned real-path coverage, host contact or any
+operational action.
+[Handback](rp11-evidence-set-writer-handback.md).
+
+**Earlier slice (2026-12-06): retained-activation semantic review of one loaded
 evidence set. Codex independent read-only review complete, no unresolved finding;
 accepted for this inert, unwired retained-review slice only.** Uncommitted, on
 `09983d9`.

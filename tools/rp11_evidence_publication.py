@@ -488,8 +488,8 @@ class _Orchestrated(_pub._Publication):
 
     # --- the two hooks: nothing but guarded calls --------------------------------------
 
-    def _on_locked(self) -> None:
-        self._guarded("acquisition", self._acquire)
+    def _on_locked(self, temp_nonce: str) -> None:
+        self._guarded("acquisition", lambda: self._acquire(temp_nonce))
         self._guarded("gate-1", self._gate)
 
     def _on_judged(self, read_back, confirmation, observed_to) -> None:
@@ -504,7 +504,7 @@ class _Orchestrated(_pub._Publication):
 
     # --- guarded bodies ------------------------------------------------------------------
 
-    def _acquire(self) -> None:
+    def _acquire(self, temp_nonce: str) -> None:
         rec = self._rec
         rec.locked_entries += 1
         if rec.locked_entries != 1:
@@ -514,7 +514,7 @@ class _Orchestrated(_pub._Publication):
             raise _Fault("writer-unauthorized")
         acquired = self._now()
         identifier = self._nonce()
-        if not _is_str(identifier, _HEX32):
+        if not _is_str(identifier, _HEX32) or identifier == temp_nonce:
             raise _Fault("acquisition-refused")
         rec.euid, rec.acquired, rec.acquisition_id = euid, acquired, identifier
 
@@ -770,7 +770,6 @@ def _decide(state: dict, base: tuple) -> tuple[str, dict]:
         consistent = (
             writer == "returned" and state["reviewed"] and state["entries"] == (1, 1)
             and state["hook_failure"] is None and not state["close_failed"]
-            and not state["collision"]
         )
         if consistent:
             return "completed", {"result": base[1]}
@@ -827,16 +826,11 @@ def _run(pub: _Orchestrated, rec: _Record):
 
 
 def _finish(pub: _Orchestrated, rec: _Record, base: tuple):
-    temp = pub._temp_name
     state = {
         "writer": rec.writer, "writer_report": rec.writer_report,
         "hook_failure": rec.hook_failure, "reviewed": rec.reviewed,
         "entries": (rec.locked_entries, rec.judged_entries), "close_failed": rec.close_failed,
         "rename_attempted": pub._rename_attempted,
-        # The first draw is the publisher's and is not visible before the temporary name
-        # exists; an equal acquisition id is detected here and never reported as success.
-        "collision": bool(temp) and rec.acquisition_id is not None
-        and temp.endswith("-" + rec.acquisition_id),
     }
     kind, fields = _decide(state, base)
     if kind == "completed":

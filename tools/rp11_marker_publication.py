@@ -561,8 +561,9 @@ class _Publication(_Session):
 
     # --- two private hooks, no-ops here ---------------------------------------------
 
-    def _on_locked(self) -> None:
-        """Called once, with the lock held and the marker name absent. Does nothing;
+    def _on_locked(self, temp_nonce: str) -> None:
+        """Called once, with the lock held and the marker name absent, with the
+        checked nonce of the temporary name. Does nothing;
         ``publish_activation_marker`` never overrides it."""
 
     def _on_judged(self, read_back, confirmation, observed_to) -> None:
@@ -696,7 +697,7 @@ class _Publication(_Session):
         self._stage = "lock"
         lock = self._take_lock()
         self._require_no_marker()
-        self._on_locked()
+        self._on_locked(nonce)
 
         self._stage = "candidate"
         candidate, candidate_metadata = self._read_file(

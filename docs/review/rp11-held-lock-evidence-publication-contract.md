@@ -39,8 +39,10 @@ writer, the pre-publication review, the evidence-root observer and
   other code opens `.lock`. **No second lock, no lock order, no unlock before the
   last close.** There is no `LOCK_UN`: the lock is released by closing its descriptor,
   last (§5.4).
-* **The publisher gains two private no-op hooks and nothing else**: `_on_locked()`
-  after `_require_no_marker()`, and `_on_judged(read_back, confirmation,
+* **The publisher gains two private no-op hooks and nothing else**:
+  `_on_locked(temp_nonce)` after `_require_no_marker()`, given the already checked
+  first draw so that step 3 can refuse an equal acquisition id
+  (`acquisition-refused`) before gate #1 or any mutation, and `_on_judged(read_back, confirmation,
   observed_to)` after the first judgement and the parse of `observed_to_utc`, both
   called from `_publish`. `publish_activation_marker` never overrides them, so its
   behavior, order, errors and bytes are unchanged. No new import, no parameter, no

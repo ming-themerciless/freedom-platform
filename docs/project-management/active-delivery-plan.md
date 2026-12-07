@@ -27,37 +27,13 @@ Owner and acceptance authority: Peter Duscha
 
 ## Current delivery position
 
-**Next assignment (2026-12-06): inert held-lock evidence-publication orchestration.
-Contract authored and remediated (Codex R1-1 to R1-3, R2-1 to R2-3, R3 and R4, documentation
-only; R3 pins one conservative terminal `set_state` normalization, so a terminal error
-reports a retained staging directory, or `none` beside a possible marker, as `uncertain`). Codex final R4 read-only re-review: accepted, no unresolved finding. The contract is accepted for the documentation-only precursor definition; the next code slice may proceed only under the existing gates. No code has been accepted or written. Codex evidence: `git diff --check` clean; `.claude/hooks/test_guards.py` 40/40 passed; in the documented `/opt/freedom-blades/runtime/venv-web`, `tests/test_filesystem_layout.py` plus `tests/web/test_p3_4_static_assets.py` 138 passed in 0.55s (system `/usr/bin/python3` lacks pytest, so it was not the test environment).** The
-[contract](../review/rp11-held-lock-evidence-publication-contract.md) composes the
-existing unwired precursors under the publisher's single keeper lock: root gates,
-17-file assembly, write-once set writer, named-set re-load and
-`pre_publication_problems` after it, then marker publication, inside the unchanged
-30-second window, with typed refusal versus terminal recovery for both no-replace
-renames and no deletion or retry. An outcome adapter (a private subclass recording
-every collaborator outcome, the base publisher closing and unlocking, then a pure
-mapping outside every handler) guarantees that a writer `RecoveryRequired` or untyped
-escape is never downgraded to a refusal, whatever the base reports; it guards only
-calls the new module itself makes, while the base publisher's own calls (`confirm`,
-the clocks, `nonce`, the syscall layer) keep the base's unchanged ending. The public
-surface is one function and four types with one pinned mechanism each: two frozen
-slotted keyword-only dataclasses (including the `ApprovalSubject` that `approve`
-receives) and two custom slotted `Exception` classes with identity equality, attribute-immutable by ordinary syntax only (the inherited empty `__dict__` and `object.__setattr__` stay mutable, inertly, and are not a security boundary);
-reasons and stages are closed sets (module-generated plus the 54 publisher reasons,
-enumerated and drift-tested), while errno names, problem codes and writer detail are
-pattern-checked only. Baseline clean `4d390c9` (the accepted
-writer slice is in it). First code slice: one new inert module with a real consumer
-for five caller-less precursors, two private publisher hooks, tests, guard updates and
-trust model `/10` (wording only). **Open owner decisions remain, none decided here and
-none blocking this inert slice, which retries and recovers nothing:** the retry and
-manual-recovery policy (this slice stops and retains; **any later attempt after any
-named or terminal ending requires that separately decided policy**), marker
-revocation, who may call orchestration, collection of confirmation and approval and
-what the owner is shown, owner authentication, and the 30-second window if a rehearsal
-shows it cannot be met. No gate closes; every blocker and `HOST_UNATTESTED` remain;
-nothing operational is authorized.
+**Inert held-lock evidence publication and nonce remediation (2026-12-07;
+implemented, unwired; Codex review of the remediation complete, no unresolved
+finding).** Slice committed at `757ec2a`; the remediation is included in the commit
+that carries this entry. No gate closes; every blocker and `HOST_UNATTESTED` remain;
+the open owner decisions stand; nothing operational is authorized. No further code
+slice is assigned here. Behavior, evidence and limits:
+[active handover](../review/Handover%20information).
 
 **Retained-activation semantic review of one loaded evidence set (2026-12-06;
 implemented; Codex review complete, accepted for this inert, unwired retained-review

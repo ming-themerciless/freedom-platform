@@ -605,6 +605,37 @@ def test_the_two_nonces_differ_and_neither_is_the_other(rig: Rig) -> None:
     assert result.attempt_id == ATTEMPT
 
 
+def test_a_repeated_nonce_is_refused_at_acquisition_before_the_set_or_the_marker(
+    rig: Rig,
+) -> None:
+    """Both draws are well formed and equal. The writer is never called and no marker,
+    temporary or otherwise, is made."""
+    draws = []
+
+    def nonce() -> str:
+        draws.append("".join(["5"] * 32))  # equal values, not one shared object
+        return draws[-1]
+
+    error = refusal(rig, "acquisition-refused", nonce=nonce)
+    assert (error.stage, error.set_state, error.marker_temp_retained) == (
+        "acquisition", "none", False,
+    )
+    assert draws == [NONCE, NONCE]
+    assert "write_evidence_set" not in [e[0] for e in rig.events] and rig.writer.trace == []
+    assert rig.confirmed == [] and rig.approvals == []
+    assert "rename" not in rig.publisher.trace
+    assert not any(".publish-" in call for call in rig.publisher.trace)
+    nothing_made(rig)
+
+
+def test_the_standalone_publisher_draws_once_and_accepts_a_constant_nonce(rig: Rig) -> None:
+    draws = []
+    rig.mode = "standalone"
+    rig.standalone(nonce=lambda: (draws.append(NONCE), NONCE)[1])
+    assert draws == [NONCE]
+    assert rig.marker_file.read_bytes() == V.MARKER and rig.lock_is_free()
+
+
 # --- 2. one lock -------------------------------------------------------------------------
 
 
@@ -1778,11 +1809,12 @@ def test_the_hooks_are_private_no_ops_called_once_each_at_the_pinned_points(
     seen = []
     real_locked, real_judged = P._Publication._on_locked, P._Publication._on_judged
 
-    def locked(self):
+    def locked(self, temp_nonce):
         assert not os.path.lexists(made.marker) and not made.lock_is_free()
         assert made.confirmed == []
+        assert type(temp_nonce) is str and re.fullmatch(r"[0-9a-f]{32}", temp_nonce)
         seen.append("locked")
-        return real_locked(self)
+        return real_locked(self, temp_nonce)
 
     def judged(self, read_back, confirmation, observed_to):
         assert type(read_back) is P._marker.CandidateReadBack
@@ -1803,7 +1835,7 @@ def test_the_hooks_are_private_no_ops_called_once_each_at_the_pinned_points(
         body = ast.parse(inspect.getsource(hook).lstrip().replace("\n    ", "\n")).body[0].body
         assert len(body) == 1 and isinstance(body[0], ast.Expr)  # a docstring and nothing else
         assert isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
-    assert not inspect.signature(real_locked).parameters.keys() - {"self"}
+    assert list(inspect.signature(real_locked).parameters) == ["self", "temp_nonce"]
     assert list(inspect.signature(real_judged).parameters) == [
         "self", "read_back", "confirmation", "observed_to",
     ]
@@ -2599,7 +2631,6 @@ def oracle(state: dict, base: tuple) -> tuple:
         sound = (
             writer == "returned" and state["reviewed"] and state["entries"] == (1, 1)
             and state["hook_failure"] is None and not state["close_failed"]
-            and not state["collision"]
         )
         if sound:
             return ("completed",)
@@ -2635,14 +2666,14 @@ BASES = [
 
 def every_state():
     for writer, reports in WRITER_REPORTS.items():
-        for report, hook, reviewed, closed, renamed, collision, entries in itertools.product(
+        for report, hook, reviewed, closed, renamed, entries in itertools.product(
             reports, (None, HOOK_FAILURE), (False, True), (False, True), (False, True),
-            (False, True), ((1, 1), (1, 0), (2, 1)),
+            ((1, 1), (1, 0), (2, 1)),
         ):
             yield {
                 "writer": writer, "writer_report": report, "hook_failure": hook,
                 "reviewed": reviewed, "entries": entries, "close_failed": closed,
-                "rename_attempted": renamed, "collision": collision,
+                "rename_attempted": renamed,
             }
 
 
@@ -2671,7 +2702,7 @@ def test_the_pure_mapper_returns_the_contracts_row_for_every_combination() -> No
             ), (state, base)
             checked += 1
     reports = sum(len(r) for r in WRITER_REPORTS.values())
-    assert checked == reports * 2 * 2 * 2 * 2 * 2 * 3 * len(BASES) == 4608
+    assert checked == reports * 2 * 2 * 2 * 2 * 3 * len(BASES) == 2304
 
 
 def test_every_terminal_result_is_built_through_the_real_constructor_without_refusal() -> None:
@@ -2706,7 +2737,7 @@ def test_the_retained_staging_and_the_impossible_none_are_widened_never_narrowed
             state = {
                 "writer": writer, "writer_report": report, "hook_failure": None,
                 "reviewed": False, "entries": (1, 1), "close_failed": False,
-                "rename_attempted": marker == "may-exist", "collision": False,
+                "rename_attempted": marker == "may-exist",
             }
             kind, fields = O._decide(state, base)
             expected = (
@@ -2719,7 +2750,7 @@ def test_the_retained_staging_and_the_impossible_none_are_widened_never_narrowed
         state = {
             "writer": "not-called", "writer_report": None, "hook_failure": None,
             "reviewed": False, "entries": (1, 1), "close_failed": False,
-            "rename_attempted": True, "collision": False,
+            "rename_attempted": True,
         }
         assert O._decide(state, base)[1]["set_state"] == "uncertain"
         state["rename_attempted"] = False
@@ -2727,7 +2758,7 @@ def test_the_retained_staging_and_the_impossible_none_are_widened_never_narrowed
             assert O._decide(state, base)[1]["set_state"] == "none"
     completed_open = {
         "writer": "not-called", "writer_report": None, "hook_failure": None, "reviewed": True,
-        "entries": (1, 1), "close_failed": False, "rename_attempted": True, "collision": False,
+        "entries": (1, 1), "close_failed": False, "rename_attempted": True,
     }
     assert O._decide(completed_open, ("completed", RESULT))[1]["set_state"] == "uncertain"
 
@@ -2741,7 +2772,6 @@ def test_the_normalization_is_one_function_and_the_refusal_leaves_the_base_uncha
     state = {
         "writer": "refused", "writer_report": report, "hook_failure": HOOK_FAILURE,
         "reviewed": False, "entries": (1, 1), "close_failed": False, "rename_attempted": False,
-        "collision": False,
     }
     kind, fields = O._decide(state, ("refused", "judgement-refused", "recheck", "", (), False))
     assert (kind, fields["set_state"], fields["staging_name"]) == (
@@ -3521,9 +3551,9 @@ def test_a_hook_entered_twice_raises_hook_reentered_at_the_second_entry(
 ) -> None:
     real_locked = O._Orchestrated._on_locked
 
-    def twice(self):
-        real_locked(self)
-        real_locked(self)
+    def twice(self, temp_nonce):
+        real_locked(self, temp_nonce)
+        real_locked(self, temp_nonce)
 
     monkeypatch.setattr(O._Orchestrated, "_on_locked", twice)
     error = refusal(rig, "hook-reentered")

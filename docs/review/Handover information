@@ -18,54 +18,49 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
-**Current next assignment (2026-12-06): inert held-lock evidence-publication
-orchestration. The contract is authored, remediated for Codex R1-1 to R1-3, R2-1
-to R2-3, R3 and R4 (documentation only; R3 pins one conservative terminal `set_state`
-normalization: a terminal error reports a retained staging directory, or `none` beside
-a possible marker, as `uncertain`). Codex final R4 read-only re-review: accepted, no
-unresolved finding. The contract is accepted as the documentation-only definition of
-the precursor; the next code slice may proceed only under the existing gates. No code
-has been accepted or written, and no code, test, trust-model byte or pin changed.**
-Independent Codex evidence: `git diff --check` clean; `python3
-.claude/hooks/test_guards.py` **40/40 passed**; with the documented
-`/opt/freedom-blades/runtime/venv-web`, `tests/test_filesystem_layout.py` plus
-`tests/web/test_p3_4_static_assets.py` **138 passed in 0.55s** (system
-`/usr/bin/python3` lacks pytest, so it was not the test environment). Baseline is clean `4d390c9`, which contains
-the accepted writer slice below (its "uncommitted" wording is history). The
-[contract](rp11-held-lock-evidence-publication-contract.md) pins one unbroken keeper
-`LOCK_EX` owned by the existing publisher, a private subclass with two no-op hooks
-and no second lock or caller-selectable policy, and an outcome adapter that records
-every collaborator outcome, lets the base publisher close and unlock, and only then
-maps outside every handler, so a writer `RecoveryRequired` or untyped escape is never
-downgraded to a refusal (the guard covers only calls the new module itself makes; the
-base publisher's own `confirm`, clock, `nonce` and syscall calls keep its unchanged
-ending); one function and four public types with one pinned mechanism each (two frozen
-slotted keyword-only dataclasses, including the `ApprovalSubject` that `approve`
-receives, and two custom slotted `Exception` classes, attribute-immutable by ordinary
-syntax only: the inherited empty `__dict__` and `object.__setattr__` stay mutable,
-inertly, and are not a security boundary) and closed reason and
-stage vocabularies, the publisher's 54 reasons enumerated and drift-tested, errno,
-problem and detail codes pattern-checked only; the exact order from candidate
-read-back through confirmation, the 17-file assembly, owner approval, an in-memory
-judgement, the evidence-root gates (result must equal the root's `BLOCKERS`, which
-stand), the write-once writer, the named-set re-load with `pre_publication_problems`
-at a clock read after it, and marker publication, all inside the unchanged 30 seconds;
-typed refusal versus terminal `RecoveryRequired` from each no-replace rename; crash
-states; no deletion or retry; every existing public API unchanged. **First code
-slice:** `tools/rp11_evidence_publication.py` (one public function and four public
-types), the two publisher hooks, its tests and guard updates, and trust model `/10`
-for implementation-state wording only. **Open owner decisions remain, none decided
-here and none blocking this inert slice, which retries and recovers nothing:** the
-retry and manual-recovery policy (this slice stops and retains; **any later attempt
-after any named or terminal ending requires that separately decided policy**, and the
-contract grants none), marker revocation, who may call orchestration, collection of
-confirmation and approval and what the owner is shown, owner authentication, and the
-30-second window if a rehearsal shows it cannot be met. Nothing operational is
-authorized: no host contact, real root, record or identity, source acquisition,
-provisioning, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`,
-rehearsal, staging or production. Every blocker and `HOST_UNATTESTED` remain.
+**Latest slice — handback (2026-12-07): inert held-lock evidence publication and
+nonce remediation. Implemented and unwired. Codex independently reviewed the nonce
+remediation: no unresolved finding. No gate closed.** The slice is committed at
+`757ec2a`; the remediation is included in the commit that carries this handback.
+This replaces the earlier "contract accepted, no code written" status.
 
-**Latest slice (2026-12-06): inert write-once evidence set writer precursor. Codex
+* **Delivered:** `publish_activation_with_evidence` in
+  `tools/rp11_evidence_publication.py` composes the reviewed precursors under the
+  publisher's one keeper lock, per the
+  [contract](rp11-held-lock-evidence-publication-contract.md): the 17-file set is
+  written, named, re-loaded and judged before the marker is published, inside the
+  unchanged 30 seconds. It deletes and retries nothing. Trust model `/10` is in
+  `757ec2a`.
+* **Nonce remediation:** the publisher's private `_on_locked` hook now receives the
+  checked temporary-name nonce. A lock acquisition id that is malformed or equal to
+  it is refused (`acquisition-refused`) before the first evidence-root gate and
+  before any mutation.
+* **Remediation files:** `tools/rp11_evidence_publication.py`,
+  `tools/rp11_marker_publication.py`, `tests/test_rp11_evidence_publication.py` and
+  the contract.
+* **Evidence** for the exact remediation code and tests, as supplied by the
+  maintainer and not re-run for this record: **2,820 passed, 0 skipped, in 36.27s**;
+  all 40 hook guards; `git diff --check` clean. Local, unprivileged, repository
+  `venv-web`, `TEST_DATABASE_URL` unset, synthetic only. Selection:
+  `tests/test_rp11_evidence_publication.py`,
+  `tests/test_rp11_marker_publication.py`,
+  `tests/test_rp11_evidence_set_writer.py`, `tests/test_rp11_evidence_set.py`,
+  `tests/test_filesystem_layout.py`, `tests/web/test_p3_4_static_assets.py`.
+* **Not run:** the canonical suites, `oracle-test` and the real `root:root` path.
+* **Effects:** no configuration, migration, deployment or recovery change. Nothing
+  imports the new module.
+* **Remaining:** every blocker and `HOST_UNATTESTED`. Open owner decisions
+  ([contract §10](rp11-held-lock-evidence-publication-contract.md#10-standing-limits-and-open-owner-decisions)):
+  retry and manual recovery, marker revocation and set-bound recovery, who may call
+  orchestration, collection of confirmation and approval and what the owner is
+  shown, authentication, and the 30-second window if a rehearsal cannot meet it.
+* **Authority:** unchanged. Nothing operational is authorized or was done: no host
+  contact, real root, record or identity, source acquisition, provisioning,
+  A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`, rehearsal,
+  staging or production.
+* **Next action:** none assigned. No further code slice is assigned here.
+
+**Earlier slice (2026-12-06): inert write-once evidence set writer precursor. Codex
 R1 and R2 (documentation integrity) remediated; Codex final independent read-only
 re-review found no unresolved finding; accepted for this inert, unwired slice only.
 No gate closed.** Uncommitted, on `0c957c4`.
@@ -463,6 +458,9 @@ Claude session could not reach `oracle-test` (documented sandbox SSH artifact), 
 parent was not provisioned and no leaf was tested then.
 
 ### Immediate next action
+
+**Current (2026-12-07):** see the held-lock evidence publication handback at the
+top of this file. The dated entries below are history.
 
 **Retained-activation semantic review of one loaded evidence set (2026-12-06): Codex
 independent read-only review complete; accepted for this inert, unwired

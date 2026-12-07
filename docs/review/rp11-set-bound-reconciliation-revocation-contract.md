@@ -1,6 +1,6 @@
 # RP-11 set-bound reconciliation and marker revocation — implementation contract
 
-2026-12-07 · Author: Claude · Baseline `37a48cd` · Documentation only · Uncommitted ·
+2026-12-07 · Author: Claude · Baseline `37a48cd` · Documentation only · Committed at `0ace57d` ·
 **Codex implementation-contract review findings remediated and Peter's OQ-1 to
 OQ-10 decisions recorded (§11); awaiting independent re-review. Not accepted**
 

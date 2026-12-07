@@ -6,7 +6,7 @@ rehearsal, operational or production use. This is not a reviewed implementation
 contract.**
 
 2026-12-07 · Author: Claude · Baseline `37a48cd` · Documentation only · Approved
-after Codex review · Uncommitted
+after Codex review · Committed at `0ace57d`
 
 The approval covers the *Recommendation* column of §2. §3 to §7 remain draft
 detail: design input to the

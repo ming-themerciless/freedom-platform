@@ -1,5 +1,16 @@
 # Decision register
 
+## Status note — RP-11 and Route 3, 2026-12-07 (records no new decision)
+
+The three RP-11 entries of 2026-12-07 below are policy and design only. The
+implementation contract is a draft, not accepted, awaiting independent Codex
+re-review; no code slice or operational act is authorized. D1–D10 (revocation and
+recovery) are distinct from the single-host Pass A decisions D-1 to D-10 of
+2026-11-28. The Route 3 record of 2026-11-18 below describes its own date; the
+reboot, S3 and S4.1 happened later and S4 acceptance is incomplete
+([handback §16](../review/route-3-production-readiness-handback.md)). Current
+gates: [active handover](../review/Handover%20information).
+
 ## RP-11 revocation contract open questions OQ-1 to OQ-10 — 2026-12-07
 
 Peter approved Codex's recommendations, as design decisions only:

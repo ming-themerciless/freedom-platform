@@ -408,20 +408,38 @@ terminal ending and appears there as `uncertain`.
 
 * **Terminal means stop.** The set or marker may exist, durable or not. It is never
   deleted, replaced, adopted or retried by this code, and a caller must treat a
-  missing report as `RecoveryRequired`. The manual-recovery procedure remains
-  undesigned; **this slice does not define it.**
+  missing report as `RecoveryRequired`. **This slice implements no manual-recovery
+  procedure**; the owner's policy is §5.7.
 * **This slice stops and retains. It grants no retry authority.** A `named` set that
   led to no marker, a `staging-retained` directory, a retained marker temporary
   file, an `uncertain` set and every terminal ending are all left exactly as they are.
-  **Any later attempt after any named or terminal ending, and after any ending that
-  left something behind, requires the separately decided retry and manual-recovery
-  policy, which is undesigned and open** (§10). Nothing in this document, in the
+  **Any later attempt is governed by the owner's policy of §5.7.** Nothing in the
   module or in a result tells a caller that a new attempt id, a new approval or
   anything else makes a further call allowed. The module makes no second attempt, has no
-  retry or new-attempt function, and a second call is the caller's act under a policy
-  not yet decided. The only second-call fact this contract states is mechanical: the
+  retry or new-attempt function, and enforces none of §5.7. One mechanical
+  second-call fact: the
   writer refuses a name that exists (`target-exists`), so a call with the same
   identifiers never touches a retained set.
+
+### 5.7 Owner-approved retry and manual-recovery policy — 2026-12-07
+
+Peter approved this policy. **It decides policy only:** it authorizes no execution,
+production act, host contact, or code or test change, and nothing implements or
+enforces it.
+
+**No automatic retry.** The most restrictive matching row applies.
+
+| State after an attempt | What is required before any fresh attempt |
+|---|---|
+| Clean refusal, absence of artifacts verified | The cause is fixed; Peter alone may authorize. |
+| Retained staging directory, named set or private marker temporary file | Preserve it. The designated operator records a read-only reconciliation and verifies the public marker is absent. Peter may authorize only if the artifacts can remain in place without interference. |
+| Terminal ending, missing report, unconfirmed lock closure or possible marker | Stop, preserve, and reconcile read-only under the keeper lock. |
+| Public marker exists, or its status is uncertain | **All attempts are blocked.** |
+
+Every later fresh attempt requires Peter's authorization after documented
+reconciliation, and a new attempt ID, fresh candidate, fresh confirmation and fresh
+owner approval. Prior artifacts are retained: none is deleted, overwritten, adopted
+or reused. Marker revocation and set-bound recovery remain separately gated.
 
 ## 6. Crash and interruption states
 
@@ -646,7 +664,7 @@ a staging directory or a marker temporary file may be left; none is touched.
 | `lock_close_failed` | `bool` | §5.4 |
 
 `EvidencePublicationRecoveryRequired` — **terminal.** A named set and a public marker
-may exist, durable or not; **do not delete, replace or retry** (§5.6).
+may exist, durable or not; **do not delete, replace or retry** (§5.6, §5.7).
 
 | Attribute | Type | Meaning and validation |
 |---|---|---|
@@ -971,13 +989,8 @@ existing approach). No test touches the real root, a host or `oracle-test`.
   the new module's override but is not recoverable (§5.4).
 * **Open owner decisions. None is decided here and none blocks writing this inert
   slice, which retries and recovers nothing; each blocks any use of it beyond that.**
-  1. **The retry and manual-recovery policy** (the existing "retry policy remains
-     undesigned and open"): whether, when, by whom and from what state a further
-     attempt may follow any named, staging-retained, uncertain or terminal ending, or
-     any ending that left a staging directory, set or marker temporary file; what a
-     new attempt id, a new approval or an unexpired candidate would then mean for the
-     retained state; and how a retained set is disposed of or recovered. **This
-     contract states no answer** (§5.6).
+  1. **Retry and manual-recovery policy: decided 2026-12-07** (§5.7), no longer
+     open. Disposal of retained artifacts is not decided by it.
   2. Marker revocation, and binding recovery to a named set.
   3. Who may call orchestration, and from what.
   4. Collection of the confirmation and of the owner approval, **and what the owner is

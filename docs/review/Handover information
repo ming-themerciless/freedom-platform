@@ -51,9 +51,15 @@ This replaces the earlier "contract accepted, no code written" status.
   imports the new module.
 * **Remaining:** every blocker and `HOST_UNATTESTED`. Open owner decisions
   ([contract §10](rp11-held-lock-evidence-publication-contract.md#10-standing-limits-and-open-owner-decisions)):
-  retry and manual recovery, marker revocation and set-bound recovery, who may call
-  orchestration, collection of confirmation and approval and what the owner is
-  shown, authentication, and the 30-second window if a rehearsal cannot meet it.
+  marker revocation and set-bound recovery, who may call orchestration, collection
+  of confirmation and approval and what the owner is shown, authentication, and the
+  30-second window if a rehearsal cannot meet it.
+* **Owner decision (2026-12-07, Peter): retry and manual-recovery policy approved**
+  ([contract §5.7](rp11-held-lock-evidence-publication-contract.md#57-owner-approved-retry-and-manual-recovery-policy--2026-12-07)).
+  No automatic retry; a fresh attempt needs Peter's authorization; all attempts are
+  blocked while the public marker exists or is uncertain; artifacts are retained.
+  Policy only: no execution, production authorization, host contact, or code or test
+  change. Documentation only, reviewed before commit.
 * **Authority:** unchanged. Nothing operational is authorized or was done: no host
   contact, real root, record or identity, source acquisition, provisioning,
   A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`, rehearsal,

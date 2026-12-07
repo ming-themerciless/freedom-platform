@@ -1,5 +1,14 @@
 # Decision register
 
+## RP-11 retry and manual-recovery policy — 2026-12-07
+
+Peter approved: no automatic retry; any fresh attempt needs his authorization, and
+none is possible while the public marker exists or its status is uncertain.
+Retained artifacts are preserved. This decides policy only. It authorizes no
+execution, production act, host contact, or code or test change. Authoritative
+text:
+[contract §5.7](../review/rp11-held-lock-evidence-publication-contract.md#57-owner-approved-retry-and-manual-recovery-policy--2026-12-07).
+
 ## RP-11 local current approval — 2026-11-28
 
 The owner selected an administrator-controlled current approval on the one

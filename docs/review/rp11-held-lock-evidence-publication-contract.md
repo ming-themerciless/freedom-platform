@@ -987,11 +987,20 @@ existing approach). No test touches the real root, a host or `oracle-test`.
   accepted final-check-to-rename gap and the gap between the two live-table reads and
   the load are stated, not closed. A close failure on a failure path is detected by
   the new module's override but is not recoverable (§5.4).
-* **Open owner decisions. None is decided here and none blocks writing this inert
-  slice, which retries and recovers nothing; each blocks any use of it beyond that.**
+* **Owner decisions and what remains open. None blocks writing this inert slice,
+  which retries and recovers nothing; whatever is still open blocks any use of it
+  beyond that.**
   1. **Retry and manual-recovery policy: decided 2026-12-07** (§5.7), no longer
      open. Disposal of retained artifacts is not decided by it.
-  2. Marker revocation, and binding recovery to a named set.
+  2. **Marker revocation and set-bound recovery: design decisions D1–D10 approved
+     2026-12-07**
+     ([proposal §2](rp11-marker-revocation-set-bound-recovery-proposal.md#2-decisions-d1-to-d10)),
+     design only. The
+     [implementation contract](rp11-set-bound-reconciliation-revocation-contract.md)
+     is drafted and under independent review, not accepted. Still open: its
+     acceptance, the designated operator's name, authentication, and separate
+     rehearsal, operational and production authority. No code or execution is
+     authorized.
   3. Who may call orchestration, and from what.
   4. Collection of the confirmation and of the owner approval, **and what the owner is
      shown** beyond the digests of `ApprovalSubject`.

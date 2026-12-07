@@ -60,11 +60,41 @@ This replaces the earlier "contract accepted, no code written" status.
   blocked while the public marker exists or is uncertain; artifacts are retained.
   Policy only: no execution, production authorization, host contact, or code or test
   change. Documentation only, reviewed before commit.
+* **Owner decision (2026-12-07, Peter): D1–D10 recommendations on marker revocation
+  and set-bound recovery approved, as design decisions only**
+  ([proposal §2](rp11-marker-revocation-set-bound-recovery-proposal.md#2-decisions-d1-to-d10)).
+  This settles the design of the first item under *Remaining*; the proposal's other
+  detail is design input, not a reviewed contract. D2: same activation only;
+  fresh-attempt preservation stands. D8: intent first, escalate on failure. Open:
+  the designated operator's name, authentication, and separate rehearsal,
+  operational and production authority. No automatic recovery or execution.
+* **Owner decision (2026-12-07, Peter): Codex's OQ-1 to OQ-10 recommendations
+  approved, as design decisions only**
+  ([contract §11.1](rp11-set-bound-reconciliation-revocation-contract.md#111-peters-decisions-on-oq-1-to-oq-10--2026-12-07)).
+  Notably, a marker with wrong owner, mode or link count is now preserved and
+  escalated, not moved. Peter emphasized preventing rogue server activity:
+  authentication and authorization, least privilege, audited operator access and the
+  confidentiality and production boundaries stand; no privacy relaxation.
+  **Before any real use** (none exists;
+  [§11.2](rp11-set-bound-reconciliation-revocation-contract.md#112-prerequisites-before-any-real-use)):
+  P-1 unresolved-candidate identify-and-preserve procedure; P-2 capacity and recovery
+  design; P-3 named, authenticated operator and verifiable person-and-act-bound
+  authorization; P-4 publisher consultation and refusal under the same lock; P-5
+  local host observation; P-6 least privilege and audited operator access; P-7
+  rehearsal and separate operational and production authority.
 * **Authority:** unchanged. Nothing operational is authorized or was done: no host
   contact, real root, record or identity, source acquisition, provisioning,
   A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`, rehearsal,
   staging or production.
-* **Next action:** none assigned. No further code slice is assigned here.
+* **Current gate:** independent Codex read-only review of the drafted
+  [implementation contract](rp11-set-bound-reconciliation-revocation-contract.md)
+  resulting from D1–D10
+  ([proposal §7](rp11-marker-revocation-set-bound-recovery-proposal.md#7-gates-in-order),
+  gate 1). Its review findings are remediated and the OQ decisions recorded,
+  documentation only and uncommitted; re-review is pending and the contract is
+  **not accepted**. For that review, two stricter readings by Claude: the OQ-7 rule
+  also applies to the candidate (§7.4), and expiry is also rechecked before the
+  candidate move. No code slice is assigned or authorized.
 
 **Earlier slice (2026-12-06): inert write-once evidence set writer precursor. Codex
 R1 and R2 (documentation integrity) remediated; Codex final independent read-only

@@ -1,5 +1,48 @@
 # Decision register
 
+## RP-11 revocation contract open questions OQ-1 to OQ-10 — 2026-12-07
+
+Peter approved Codex's recommendations, as design decisions only:
+
+* OQ-1: ordinary revocation stops and escalates on an uncertain store or another
+  activation's unfinished intent; attended recovery is separate.
+* OQ-2: an unresolved-candidate hold stays until a separately authorized act
+  identifies and preserves the object; clearing the filename is insufficient.
+* OQ-3: the 128-entry cap is synthetic only; real use needs a reviewed capacity and
+  recovery design covering repeated interruption.
+* OQ-4: authorization lasts at most 900 seconds, checked after the lock and before a
+  move, and verified in rehearsal.
+* OQ-5: the five current reason codes are approved for version 1.
+* OQ-6: an attended operator, named separately; the operator is authenticated and the
+  authorization is verifiable and bound to the person and the act.
+* OQ-7: a marker with wrong owner, mode or link count is preserved and escalated, not
+  moved by the ordinary workflow.
+* OQ-8: before real use, publication consults the records under the same lock and
+  refuses revoked ids and unresolved holds, separately reviewed.
+* OQ-9: the synthetic `/11` protections and standing blockers are approved, with no
+  new confirmation.
+* OQ-10: real use needs a reviewed local host observation; injection is synthetic only.
+
+Peter emphasized preventing rogue server activity: authentication and authorization,
+least privilege, audited operator access and the existing confidentiality and
+production boundaries are preserved. No privacy relaxation is implied. This accepts
+no contract and authorizes no code, execution or real use. Prerequisites and open
+items:
+[contract §11](../review/rp11-set-bound-reconciliation-revocation-contract.md#11-owner-decisions-prerequisites-and-what-remains-open).
+
+## RP-11 marker revocation and set-bound recovery design — 2026-12-07
+
+Peter approved the D1–D10 recommendations, after Codex review, as design
+decisions only. D2 adoption applies solely to the same activation; preservation
+for fresh attempts is unchanged. D8 records intent first and escalates to Peter
+if that fails. Still open: the name of the designated operator, authentication,
+and separate rehearsal, operational and production authority. No automatic
+recovery, execution or code slice is authorized. The resulting
+[implementation contract](../review/rp11-set-bound-reconciliation-revocation-contract.md)
+is drafted and under independent Codex review, the current gate; it is not
+accepted. Text:
+[proposal §2](../review/rp11-marker-revocation-set-bound-recovery-proposal.md#2-decisions-d1-to-d10).
+
 ## RP-11 retry and manual-recovery policy — 2026-12-07
 
 Peter approved: no automatic retry; any fresh attempt needs his authorization, and

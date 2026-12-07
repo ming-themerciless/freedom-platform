@@ -478,6 +478,15 @@ VERSION_8 = (
 )
 
 
+#: Version 9 of the trust-model record, as it was pinned until 2026-12-07. It said the
+#: pre-publication review and the writer have no caller, which the unwired held-lock
+#: evidence publication orchestrator made untrue; version 10 states it.
+VERSION_9 = (
+    "rp11-mount-residual-trust-model/9",
+    "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e",
+)
+
+
 def under_version_3(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
     """``(residual evidence, pre-issue record, marker)`` with the oldest ``layers``
     of the chain naming version 3 and every digest that binds them restated, so
@@ -542,6 +551,13 @@ def under_version_8(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, la
     """As ``under_version_3``, for the superseded version 8."""
     return under_version(
         VERSION_8, residual=residual, pre_issue=pre_issue, marker=marker, layers=layers
+    )
+
+
+def under_version_9(*, residual=RESIDUAL, pre_issue=PRE_ISSUE, marker=MARKER, layers=3):
+    """As ``under_version_3``, for the superseded version 9."""
+    return under_version(
+        VERSION_9, residual=residual, pre_issue=pre_issue, marker=marker, layers=layers
     )
 
 
@@ -694,6 +710,30 @@ def test_a_record_naming_version_8_is_refused_at_every_layer(layers, expected) -
 def test_the_version_8_chain_is_otherwise_consistent(monkeypatch) -> None:
     residual_, pre_issue, marker = under_version_8()
     pin_version_8(monkeypatch)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
+
+
+def pin_version_9(monkeypatch) -> None:
+    """The control: the pin as it was before the held-lock orchestrator."""
+    pin_version(monkeypatch, VERSION_9)
+
+
+@pytest.mark.parametrize(
+    ("layers", "expected"),
+    [
+        (3, ("activation-marker-pre-issue", "mount-residual-trust-model")),
+        (2, ("activation-marker-pre-issue", "host-attestation-model")),
+        (1, ("activation-marker-model",)),
+    ],
+)
+def test_a_record_naming_version_9_is_refused_at_every_layer(layers, expected) -> None:
+    residual_, pre_issue, marker = under_version_9(layers=layers)
+    assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == expected
+
+
+def test_the_version_9_chain_is_otherwise_consistent(monkeypatch) -> None:
+    residual_, pre_issue, marker = under_version_9()
+    pin_version_9(monkeypatch)
     assert judge(marker, mount_residual=residual_, pre_issue=pre_issue) == ()
 
 
@@ -899,7 +939,7 @@ def test_several_defects_are_all_reported() -> None:
 
 
 def test_the_pinned_record_ends_tm_7_before_the_marker() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/10"
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == R.TRUST_MODEL_SHA256
     text = " ".join(raw.decode("utf-8").split())
@@ -947,13 +987,15 @@ def test_the_module_is_pure_builds_nothing_and_only_the_writer_and_reader_import
         if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
     ]
     assert public == ["activation_problems"]
-    # Its importers are the publication writer, the reconciliation reader and the
-    # storage policy, which nothing imports (their own tests hold that). No other code, startup or current-policy included, imports
+    # Its importers are the publication writer, the reconciliation reader, the
+    # storage policy and the held-lock orchestrator, which nothing imports (their own
+    # tests hold that). No other code, startup or current-policy included, imports
     # it or knows its formats. The policy and the attestation contract name it in
     # documentation only.
     writers = (
         ROOT / "tools/rp11_marker_publication.py", ROOT / "tools/rp11_marker_recovery.py",
         ROOT / "tools/rp11_marker_storage_policy.py",
+        ROOT / "tools/rp11_evidence_publication.py",
     )
     documented = (ROOT / "tools/rp11_issuance_policy.py",
                   ROOT / "tools/rp11_host_attestation_contract.py")

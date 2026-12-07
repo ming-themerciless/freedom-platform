@@ -1,8 +1,8 @@
 # RP-11 mount residual trust model
 
-**Record version:** `rp11-mount-residual-trust-model/9` · **Drafter:** Claude,
+**Record version:** `rp11-mount-residual-trust-model/10` · **Drafter:** Claude,
 2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,
-2026-12-05; versions 8 and 9, 2026-12-06 · **Direction:** owner, 2026-11-30
+2026-12-05; versions 8 to 10, 2026-12-06 · **Direction:** owner, 2026-11-30
 ([mount residual handback §5](rp11-mount-residual-handback.md#5-decision-needed),
 option 1) and 2026-12-03 ([version 4 handback](rp11-trust-model-v4-handback.md));
 version 5 corrects statements of implementation state only, on Codex review R1 of
@@ -17,7 +17,10 @@ retained-activation semantic review of one loaded set
 ([retained set review handback](rp11-evidence-set-retained-review-handback.md));
 version 9 changes statements of implementation state only, for the write-once
 evidence set writer precursor
-([evidence set writer handback](rp11-evidence-set-writer-handback.md))
+([evidence set writer handback](rp11-evidence-set-writer-handback.md));
+version 10 changes statements of implementation state only, for the inert held-lock
+evidence publication orchestrator
+([contract](rp11-held-lock-evidence-publication-contract.md))
 
 Version 2 corrects TM-1, TM-2, TM-5 and one row of §4 after Codex review R1 of
 version 1. Version 3 follows the owner's decision of 2026-11-30 that a release may
@@ -90,6 +93,20 @@ identity or approval, no real set written, no history, authorship, retention or
 confirmation of any set, no other set, no held lock, no publication, no residual
 evidence and no gate. The pin changes and the pinned version 8 is refused.
 
+Version 10 follows the inert held-lock evidence publication orchestrator
+(`tools/rp11_evidence_publication.py`), which exists after version 9 was pinned and
+which that version therefore said the writer and the pre-publication review had no
+caller for. It changes only the statements of §2 that the pre-publication review and
+the writer have no caller, and adds one sentence of §2 on the orchestrator, which is
+an assumption of implementation state and is not byte-identical to version 9. TM-1
+to TM-8, the table and blind spots of §4, §5 and §6 are byte-identical to version 9.
+Only wording of implementation state changes: every protection, storage rule,
+requirement, refusal, blocker and gate is unchanged in substance. The change claims
+no host observation, no authentication of any identity or approval, no real set
+written, no history, authorship, retention or confirmation of any set, no other set,
+no held lock, no publication, no residual evidence and no gate. The pin changes and
+the pinned version 9 is refused.
+
 `tools/rp11_residual_acceptance.py` pins the SHA-256 of this file. Any edit is a
 different record: the pin, and normally the version, must change, and acceptance
 records made under the old bytes are refused. Review status is recorded in the
@@ -141,7 +158,8 @@ to the pure pre-publication judgement of `tools/rp11_marker_storage_policy.py`
 with values its caller states; **a result without a problem means only that those
 bytes are consistent with each other and with those values at the instant judged: it
 authenticates nobody, shows no history, retention, confirmation or host claim,
-publishes nothing, removes no blocker, has no caller and has read no real host.**
+publishes nothing, removes no blocker, has one caller, the inert orchestrator of
+this section, and has read no real host.**
 A retained-activation semantic review, inert and unwired in the same module, loads
 one selected set once and gives exactly the loaded files to the pure
 retained-activation judgement of the same policy with values its caller states;
@@ -154,10 +172,16 @@ A write-once storage writer precursor, inert and unwired in its own module
 `tools/rp11_evidence_set_writer.py`, writes the 17 files of one selected set to a
 private staging directory and names it without replacing; **it checks no meaning of
 what it writes and may write syntactically valid but semantically invalid bytes, it
-takes no lock, removes no blocker, has no caller, has written no real set and has
-read no real host, and a completed write shows only that invocation's storage
-mechanics: not authorship, write-once history, retention, confirmation, any other
-set or any host claim.** Protecting an object in this record shows nothing about it.
+takes no lock, removes no blocker, has one caller, the inert orchestrator of this
+section, has written no real set and has read no real host, and a completed write
+shows only that invocation's storage mechanics: not authorship, write-once history,
+retention, confirmation, any other set or any host claim.**
+An inert, unwired held-lock orchestrator in its own module
+`tools/rp11_evidence_publication.py` calls the writer and the pre-publication review
+under the keeper's one lock before it publishes a marker; **it is called by nothing,
+has run only against fakes and temporary synthetic trees, removes no blocker,
+authenticates nobody, has written and published nothing real, and a completed result
+shows only that invocation's storage and publication mechanics.** Protecting an object in this record shows nothing about it.
 
 ## 3. Assumptions
 

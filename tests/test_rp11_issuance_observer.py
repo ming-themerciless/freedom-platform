@@ -1714,10 +1714,11 @@ def test_the_observer_is_read_only_and_has_only_unwired_importers() -> None:
             # Its importers are the mount residual precursor
             # (``test_rp11_mount_residual.py``), the evidence root observer
             # (``test_rp11_evidence_root.py``) and the evidence set observer,
-            # which nothing imports (``test_rp11_evidence_set.py``).
+            # which nothing imports (``test_rp11_evidence_set.py``), and the held-lock
+            # orchestrator, which nothing imports (``test_rp11_evidence_publication.py``).
             importers = (
                 ROOT / "tools/rp11_mount_residual.py", ROOT / "tools/rp11_evidence_root.py",
-                ROOT / "tools/rp11_evidence_set.py",
+                ROOT / "tools/rp11_evidence_set.py", ROOT / "tools/rp11_evidence_publication.py",
             )
             if path not in (MODULE, *importers) and "__pycache__" not in path.parts:
                 found = observer_references(path.read_text(encoding="utf-8"))

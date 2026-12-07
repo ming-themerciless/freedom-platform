@@ -1600,12 +1600,15 @@ def test_the_module_is_inert_unwired_and_calls_no_judgement_loader_or_publisher(
     assert set(constants) == {"/"}
 
 
-def test_nothing_imports_or_names_the_module() -> None:
+def test_only_the_held_lock_orchestrator_imports_the_module() -> None:
+    """The one importer is ``rp11_evidence_publication`` (its own tests hold that nothing
+    imports it); no other import or string names the writer."""
+    orchestrator = ROOT / "tools/rp11_evidence_publication.py"
     for relative in ("infra", "tools", "application", "adapters", "domain", "ext", "models",
                      "helpers", "connectors", "main.py", "config.py"):
         target = ROOT / relative
         for path in [target] if target.is_file() else target.rglob("*.py"):
-            if path == MODULE or "__pycache__" in path.parts:
+            if path in (MODULE, orchestrator) or "__pycache__" in path.parts:
                 continue
             # Docstrings may name it; no import or other string may.
             source = ast.parse(path.read_text(encoding="utf-8"))

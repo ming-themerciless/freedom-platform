@@ -3543,12 +3543,13 @@ def test_the_module_reads_held_files_only_writes_nothing_and_executes_nothing() 
     assert [c for c in constants if c != "/"] == ["/proc/self/mountinfo"]
 
 
-def test_nothing_imports_the_module() -> None:
+def test_only_the_held_lock_orchestrator_imports_the_module() -> None:
+    orchestrator = ROOT / "tools/rp11_evidence_publication.py"
     for relative in ("infra", "tools", "application", "adapters", "domain", "ext", "models",
                      "helpers", "connectors", "main.py", "config.py"):
         target = ROOT / relative
         for path in [target] if target.is_file() else target.rglob("*.py"):
-            if path == MODULE or "__pycache__" in path.parts:
+            if path in (MODULE, orchestrator) or "__pycache__" in path.parts:
                 continue
             # Docstrings may name it; no import or other string may.
             source = ast.parse(path.read_text(encoding="utf-8"))
@@ -3573,16 +3574,19 @@ def test_the_pinned_trust_model_describes_this_module_and_older_records_are_refu
     review made untrue. Version 7 said that review is its only caller, which the
     retained review made untrue. Version 8 said no writer exists, which the unwired
     writer precursor made untrue. Version 9 says what is observed, judged, loaded,
-    reviewed and written here."""
-    pin = "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e"
+    reviewed and written here. Version 9 said that the pre-publication review and the
+    writer have no caller, which the unwired held-lock orchestrator made untrue;
+    version 10 states it."""
+    pin = "44fc5ea476e8999a51aa8367aa32a782542d394b718387648bc815592e724ac2"
     superseded = (
         "1cd5191fbbd0c129ac671f74e9ea7b6fa16fa20464f339a92ed7160cf0757ad3",
         "458cf93e3fe6b1ae08d7fa4196aefc4b1605dd36b25ec335f5d68ade600c7be1",
         "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121df2b0",
         "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2",
         "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c",
+        "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e",
     )
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/10"
     assert R.TRUST_MODEL_SHA256 == pin
     assert pin not in superseded
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()

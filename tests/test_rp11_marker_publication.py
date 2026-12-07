@@ -1247,10 +1247,13 @@ def test_the_module_has_no_entry_point_chooses_no_path_and_nothing_imports_it() 
         for path in [target] if target.is_file() else target.rglob("*.py"):
             if path == MODULE or "__pycache__" in path.parts:
                 continue
-            # Its one importer, the unwired reconciliation reader, shares its
-            # directory, lock and file mechanics (its own tests hold that nothing
-            # imports the reader).
-            if path == ROOT / "tools/rp11_marker_recovery.py":
+            # Its importers, the unwired reconciliation reader and the unwired held-lock
+            # orchestrator, share its mechanics (their own tests hold that nothing
+            # imports either).
+            if path in (
+                ROOT / "tools/rp11_marker_recovery.py",
+                ROOT / "tools/rp11_evidence_publication.py",
+            ):
                 continue
             assert not [
                 node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))

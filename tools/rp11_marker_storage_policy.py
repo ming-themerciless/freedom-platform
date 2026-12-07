@@ -4,8 +4,10 @@
 the equally unwired ``rp11_evidence_root``, which reads its selected evidence root
 constants, and ``rp11_evidence_set``, which reads its evidence set selections and
 which nothing imports, and the equally unwired ``rp11_evidence_set_writer``, which
-reads its selections and authority and which nothing imports. It has no command
-line, caller or startup hook. It performs no I/O: it
+reads its selections and authority and which nothing imports, and the equally unwired
+held-lock orchestrator ``rp11_evidence_publication``, which reads its selections and
+judgements and which nothing imports. It has no command line, caller or startup
+hook. It performs no I/O: it
 reads no file, clock, environment or process, writes, creates and removes
 nothing, and takes bytes and instants as arguments. **No directory, lock,
 candidate, marker, evidence, approval, identity or retained set exists**, and it

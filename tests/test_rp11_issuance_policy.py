@@ -1534,7 +1534,8 @@ def test_the_module_is_pure_mints_nothing_and_has_only_unwired_importers() -> No
     # The importers are the fact observer, the rehearsal contract, the mount
     # residual precursor, the residual acceptance, the host attestation contract,
     # the activation marker, the marker storage policy, the evidence root observer
-    # and the evidence set observer, which nothing imports. None is wired: the rehearsal contract and the
+    # the evidence set observer and the held-lock evidence publication orchestrator,
+    # which nothing imports. None is wired: the rehearsal contract and the
     # marker are imported by nothing, the attestation contract only by the marker,
     # the observer only by the collector, the collector only by the acceptance, and
     # the acceptance only by the policy and the attestation contract (each module's
@@ -1545,6 +1546,7 @@ def test_the_module_is_pure_mints_nothing_and_has_only_unwired_importers() -> No
         ROOT / "tools/rp11_host_attestation_contract.py",
         ROOT / "tools/rp11_activation_marker.py", ROOT / "tools/rp11_marker_storage_policy.py",
         ROOT / "tools/rp11_evidence_root.py", ROOT / "tools/rp11_evidence_set.py",
+        ROOT / "tools/rp11_evidence_publication.py",
     )
     for relative in ("infra", "tools", "application", "adapters", "domain"):
         for path in (ROOT / relative).rglob("*.py"):

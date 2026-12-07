@@ -2,9 +2,11 @@
 and, as separate operations, load its bytes, and review one loaded bundle either
 before publication or by the retained-activation judgement.
 
-**Review precursor. Not wired, not covered, not authority.** Nothing imports this
-module. It has no command line, caller or startup hook, and no writer, validator,
-disposal, recovery or revocation path uses it. It writes, creates, renames,
+**Review precursor. Not wired, not covered, not authority.** Its only importer is
+the equally unwired held-lock orchestrator, ``rp11_evidence_publication``, which calls
+its pre-publication review once and which nothing imports. It has no command line,
+caller or startup hook, and no validator, disposal, recovery or revocation path uses
+it. It writes, creates, renames,
 removes, changes, locks and executes nothing. **No evidence root, set or
 approval exists**, no host was observed to write it, and it removes no refusal.
 
@@ -226,7 +228,7 @@ It never returns empty, and the root-only path is not relaxed
     recover or dispose of evidence, or a statement about any host.
 
 Pinned record
-    The digest-pinned trust model is version 9. Version 4 was written before this
+    The digest-pinned trust model is version 10. Version 4 was written before this
     module and said that no observer or judge covers a set object, which this
     module made untrue; version 5 stated what is observed and judged here. Version
     5 said that no loader exists and no file content is read, which the content
@@ -235,8 +237,10 @@ Pinned record
     Version 7 said that this review is the load's only caller, which the
     retained-activation review made untrue; version 8 states it. Version 8 said that
     no writer exists, which the unwired ``rp11_evidence_set_writer`` made untrue;
-    version 9 states it. Versions 4 to 8 are refused where the pin is read. This
-    module reads no pin and does not use that writer.
+    version 9 states it. Version 9 said that the review and the writer have no
+    caller, which the unwired ``rp11_evidence_publication`` made untrue; version 10
+    states it. Versions 4 to 9 are refused where the pin is read. This module reads
+    no pin and does not use that writer.
 
 Limits
     Not an atomic snapshot: a change made and fully undone between two

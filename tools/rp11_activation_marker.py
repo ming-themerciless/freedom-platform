@@ -2,9 +2,9 @@
 
 **Review precursor. Not wired, not covered, not authority.** Its importers are the
 publication writer and reconciliation reader precursors,
-``rp11_marker_publication`` and ``rp11_marker_recovery``, and the storage policy
-precursor, ``rp11_marker_storage_policy``, which only unwired precursors
-import. It has no command line and no caller. It performs no I/O: it reads no
+``rp11_marker_publication`` and ``rp11_marker_recovery``, the storage policy
+precursor, ``rp11_marker_storage_policy``, and the held-lock orchestrator,
+``rp11_evidence_publication``, which only unwired precursors import. It has no command line and no caller. It performs no I/O: it reads no
 file, clock, environment or process, and takes bytes, tables and instants as
 arguments. **It builds no candidate, marker or evidence and publishes nothing**,
 and none exists. No startup code reads it.
@@ -30,7 +30,7 @@ Time, and what the activation act is
     attempt start <= candidate read-back <= observation start <= observation end
     <= attestation <= ``now`` < candidate expiry. **TM-7 ends at the observation
     end**, the last observation before the marker (trust-model record version 3,
-    unchanged in the pinned version 9). A record naming version 3, 4, 5, 6, 7 or 8
+    unchanged in the pinned version 10). A record naming version 3, 4, 5, 6, 7, 8 or 9
     is refused.
     The act of activation is the trusted, atomic publication of the marker bytes,
     **which this module does not perform, observe or define**; the unwired

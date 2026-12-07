@@ -1030,10 +1030,13 @@ def test_the_module_reads_no_content_writes_nothing_and_has_one_unwired_importer
                      "helpers", "connectors", "main.py", "config.py"):
         target = ROOT / relative
         for path in [target] if target.is_file() else target.rglob("*.py"):
-            # Its one importer is the evidence set observer, which nothing
-            # imports (``test_rp11_evidence_set.py``).
-            importer = ROOT / "tools/rp11_evidence_set.py"
-            if path in (MODULE, importer) or "__pycache__" in path.parts:
+            # Its importers are the evidence set observer and the held-lock
+            # orchestrator, which nothing imports (``test_rp11_evidence_set.py``,
+            # ``test_rp11_evidence_publication.py``).
+            importers = (
+                ROOT / "tools/rp11_evidence_set.py", ROOT / "tools/rp11_evidence_publication.py",
+            )
+            if path in (MODULE, *importers) or "__pycache__" in path.parts:
                 continue
             # Docstrings may name it; no import or other string may.
             source = ast.parse(path.read_text(encoding="utf-8"))
@@ -1053,7 +1056,7 @@ def test_the_module_reads_no_content_writes_nothing_and_has_one_unwired_importer
 
 def test_the_pinned_record_protects_the_evidence_root_and_that_clears_nothing() -> None:
     raw = (ROOT / R.TRUST_MODEL_PATH).read_bytes()
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/10"
     assert hashlib.sha256(raw).hexdigest() == R.TRUST_MODEL_SHA256
     protected = " ".join(raw.decode("utf-8").split("\n## 2. ")[1].split("\n## 3. ")[0].split())
     assert f"activation evidence root `{SELECTED}` and its chain" in protected

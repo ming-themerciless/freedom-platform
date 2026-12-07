@@ -833,7 +833,10 @@ def test_the_module_is_pure_mints_nothing_and_only_the_marker_and_its_policy_imp
         for path in (ROOT / relative).rglob("*.py"):
             marker = ROOT / "tools/rp11_activation_marker.py"
             policy = ROOT / "tools/rp11_marker_storage_policy.py"
-            if path not in (MODULE, marker, policy) and "__pycache__" not in path.parts:
+            publication = ROOT / "tools/rp11_evidence_publication.py"
+            if path not in (MODULE, marker, policy, publication) and (
+                "__pycache__" not in path.parts
+            ):
                 # Docstrings may name it; no import may.
                 found = [
                     node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))

@@ -47,8 +47,14 @@ VERSION_6_SHA256 = "ff39e8a25d0266302f7df86c414ace15063a9c6a13417f335a0176c4121d
 VERSION_7_SHA256 = "98491f3bbdfb5d306a5753c4a83c0024f3e770e198642d1b5cc30712fc4ea2e2"
 #: The digest of version 8 as it was pinned until 2026-12-06 (evidence set writer).
 VERSION_8_SHA256 = "ac1cfe62522e61a38ececc2ba51158379a68d972c6c3f594e0e1f84b6a790d7c"
-#: The digest pinned now, version 9.
+#: The digest of version 9 as it was pinned until 2026-12-07 (held-lock orchestrator).
 VERSION_9_SHA256 = "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e"
+#: The digest pinned now, version 10.
+VERSION_10_SHA256 = "44fc5ea476e8999a51aa8367aa32a782542d394b718387648bc815592e724ac2"
+#: Version 10 as first drafted in the working tree (its §2 said the orchestrator had run
+#: only against fakes, though its tests also use temporary synthetic trees). Never
+#: accepted, and no longer the pin.
+VERSION_10_DRAFT_SHA256 = "b1f0bbae23215d197d198f930b2c62876e4d84a2c9f881134361994def5b96a3"
 
 
 def sha(raw: bytes) -> str:
@@ -182,6 +188,13 @@ def test_the_mount_namespace_reservation_agrees_with_unprivileged_user_namespace
         # version paragraph called every TM-8 assumption byte-identical to version 8.
         # Never accepted, and no longer the pin.
         ("9", "a85a048e7f5b8aa6a030fd25bf8dfcfec94269609bc850778763b113f1746ef9"),
+        # Version 9 as pinned until 2026-12-07: it said the pre-publication review and the
+        # writer have no caller, which the held-lock orchestrator made untrue.
+        ("9", VERSION_9_SHA256),
+        ("10", VERSION_9_SHA256),
+        ("9", VERSION_10_SHA256),
+        # Version 10 as first drafted: never accepted, and no longer the pin.
+        ("10", VERSION_10_DRAFT_SHA256),
     ],
 )
 def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> None:
@@ -194,9 +207,9 @@ def test_an_acceptance_under_a_superseded_record_is_refused(version, digest) -> 
     assert problems(restated(evidence, canonical(document))) == ("mount-residual-trust-model",)
 
 
-def test_the_pin_is_version_9() -> None:
-    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/9"
-    assert R.TRUST_MODEL_SHA256 == VERSION_9_SHA256
+def test_the_pin_is_version_10() -> None:
+    assert R.TRUST_MODEL_VERSION == "rp11-mount-residual-trust-model/10"
+    assert R.TRUST_MODEL_SHA256 == VERSION_10_SHA256
     for superseded in (
         "dc914c1b3033d9ebb04148be28a00d771647c4447a0af6c6eb315be0ce8f823d",
         "50ece9d0b7fa04759f64cae53ddd0ad8854b7a2b24f831fd3519cd35f8b3140c",
@@ -205,9 +218,70 @@ def test_the_pin_is_version_9() -> None:
         VERSION_6_SHA256,
         VERSION_7_SHA256,
         VERSION_8_SHA256,
+        VERSION_9_SHA256,
+        VERSION_10_DRAFT_SHA256,
     ):
         assert R.TRUST_MODEL_SHA256 != superseded
 
+
+#: Every difference between version 10 and version 9: ``(version 10, version 9)``.
+VERSION_10_EDITS = (
+    (
+        '**Record version:** `rp11-mount-residual-trust-model/10` · **Drafter:** Claude,\n'
+        '2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n'
+        '2026-12-05; versions 8 to 10, 2026-12-06 · **Direction:** owner, 2026-11-30\n',
+        '**Record version:** `rp11-mount-residual-trust-model/9` · **Drafter:** Claude,\n'
+        '2026-11-30; version 4, 2026-12-03; version 5, 2026-12-04; versions 6 and 7,\n'
+        '2026-12-05; versions 8 and 9, 2026-12-06 · **Direction:** owner, 2026-11-30\n',
+    ),
+    (
+        '([evidence set writer handback](rp11-evidence-set-writer-handback.md));\n'
+        'version 10 changes statements of implementation state only, for the inert held-lock\n'
+        'evidence publication orchestrator\n'
+        '([contract](rp11-held-lock-evidence-publication-contract.md))\n',
+        '([evidence set writer handback](rp11-evidence-set-writer-handback.md))\n',
+    ),
+    (
+        '\n'
+        'Version 10 follows the inert held-lock evidence publication orchestrator\n'
+        '(`tools/rp11_evidence_publication.py`), which exists after version 9 was pinned and\n'
+        'which that version therefore said the writer and the pre-publication review had no\n'
+        'caller for. It changes only the statements of §2 that the pre-publication review and\n'
+        'the writer have no caller, and adds one sentence of §2 on the orchestrator, which is\n'
+        'an assumption of implementation state and is not byte-identical to version 9. TM-1\n'
+        'to TM-8, the table and blind spots of §4, §5 and §6 are byte-identical to version 9.\n'
+        'Only wording of implementation state changes: every protection, storage rule,\n'
+        'requirement, refusal, blocker and gate is unchanged in substance. The change claims\n'
+        'no host observation, no authentication of any identity or approval, no real set\n'
+        'written, no history, authorship, retention or confirmation of any set, no other set,\n'
+        'no held lock, no publication, no residual evidence and no gate. The pin changes and\n'
+        'the pinned version 9 is refused.\n',
+        "",
+    ),
+    (
+        'publishes nothing, removes no blocker, has one caller, the inert orchestrator of\n'
+        'this section, and has read no real host.**\n'
+        'A retained-activation',
+        'publishes nothing, removes no blocker, has no caller and has read no real host.**\n'
+        'A retained-activation',
+    ),
+    (
+        'takes no lock, removes no blocker, has one caller, the inert orchestrator of this\n'
+        'section, has written no real set and has read no real host, and a completed write\n'
+        "shows only that invocation's storage mechanics: not authorship, write-once history,\n"
+        'retention, confirmation, any other set or any host claim.**\n'
+        'An inert, unwired held-lock orchestrator in its own module\n'
+        '`tools/rp11_evidence_publication.py` calls the writer and the pre-publication review\n'
+        "under the keeper's one lock before it publishes a marker; **it is called by nothing,\n"
+        'has run only against fakes and temporary synthetic trees, removes no blocker,\n'
+        'authenticates nobody, has written and published nothing real, and a completed result\n'
+        "shows only that invocation's storage and publication mechanics.** Protecting an object in this record shows nothing about it.\n",
+        'takes no lock, removes no blocker, has no caller, has written no real set and has\n'
+        "read no real host, and a completed write shows only that invocation's storage\n"
+        'mechanics: not authorship, write-once history, retention, confirmation, any other\n'
+        'set or any host claim.** Protecting an object in this record shows nothing about it.\n',
+    ),
+)
 
 #: Every difference between version 9 and version 8: ``(version 9, version 8)``.
 VERSION_9_EDITS = (
@@ -416,12 +490,35 @@ def undone(text: str, edits) -> str:
     return text
 
 
+def as_version_9() -> str:
+    return undone(RECORD.read_text(encoding="utf-8"), VERSION_10_EDITS)
+
+
 def as_version_8() -> str:
-    return undone(RECORD.read_text(encoding="utf-8"), VERSION_9_EDITS)
+    return undone(as_version_9(), VERSION_9_EDITS)
 
 
 def as_version_7() -> str:
     return undone(as_version_8(), VERSION_8_EDITS)
+
+
+def test_version_10_differs_from_version_9_in_the_stated_places_alone() -> None:
+    """Undoing exactly these edits gives the bytes version 9 was pinned as."""
+    assert sha(as_version_9().encode()) == VERSION_9_SHA256
+
+
+def test_every_older_digest_still_reconstructs_byte_for_byte() -> None:
+    """From the pinned record, each earlier version is rebuilt exactly, in turn."""
+    text = as_version_9()
+    assert sha(text.encode()) == VERSION_9_SHA256
+    text = undone(text, VERSION_9_EDITS)
+    assert sha(text.encode()) == VERSION_8_SHA256
+    text = undone(text, VERSION_8_EDITS)
+    assert sha(text.encode()) == VERSION_7_SHA256
+    text = undone(text, VERSION_7_EDITS)
+    assert sha(text.encode()) == VERSION_6_SHA256
+    text = undone(text, VERSION_6_EDITS)
+    assert sha(text.encode()) == VERSION_5_SHA256
 
 
 def test_version_9_differs_from_version_8_in_the_stated_places_alone() -> None:
@@ -446,7 +543,7 @@ def test_version_6_differs_from_version_5_in_the_stated_places_alone() -> None:
 
 
 #: SHA-256 of each text as it stood in version 3, whose file was
-#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 9. A change to any
+#: ``dc914c1b…8f823d``, and as it still stands in versions 4 to 10. A change to any
 #: is a decision, not a side effect.
 AS_IN_VERSION_3 = {
     "TM-1": "4688d0d2b8a57f941053f4d1e09f69c965a3b8b7b10b8ab0cda6191817d8c277",
@@ -503,8 +600,8 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "**It reads no file content, looks up no other set and has observed no real host.**",
         "nothing shows when or how a set was written, who wrote it, that it is unchanged "
         "or retained, or that any confirmation covers it",
-        # Versions 6 to 9: loading, the reviews and the writer are stated as they are,
-        # no more.
+        # Versions 6 to 10: loading, the reviews, the writer and the orchestrator are
+        # stated as they are, no more.
         "A separate content load, inert and unwired in the same module",
         "**it verifies nothing they say, removes no blocker and has read no real host, "
         "and its only callers are the two reviews stated next.**",
@@ -521,17 +618,26 @@ def test_the_protected_objects_are_the_earlier_ones_and_the_evidence_objects() -
         "`tools/rp11_evidence_set_writer.py`, writes the 17 files of one selected set to a "
         "private staging directory and names it without replacing",
         "**it checks no meaning of what it writes and may write syntactically valid but "
-        "semantically invalid bytes, it takes no lock, removes no blocker, has no caller, "
-        "has written no real set and has read no real host, and a completed write shows "
-        "only that invocation's storage mechanics: not authorship, write-once history, "
-        "retention, confirmation, any other set or any host claim.**",
+        "semantically invalid bytes, it takes no lock, removes no blocker, has one "
+        "caller, the inert orchestrator of this section, has written no real set and has "
+        "read no real host, and a completed write shows only that invocation's storage "
+        "mechanics: not authorship, write-once history, retention, confirmation, any "
+        "other set or any host claim.**",
+        "An inert, unwired held-lock orchestrator in its own module "
+        "`tools/rp11_evidence_publication.py` calls the writer and the pre-publication "
+        "review under the keeper's one lock before it publishes a marker",
+        "**it is called by nothing, has run only against fakes and temporary synthetic "
+        "trees, removes no blocker, authenticates nobody, has written and published "
+        "nothing real, and a completed result shows only that invocation's storage and "
+        "publication mechanics.**",
         "A pre-publication semantic review, inert and unwired in the same module, loads "
         "one selected set once and gives exactly the loaded files to the pure "
         "pre-publication judgement",
         "**a result without a problem means only that those bytes are consistent with "
         "each other and with those values at the instant judged: it authenticates nobody, "
         "shows no history, retention, confirmation or host claim, publishes nothing, "
-        "removes no blocker, has no caller and has read no real host.**",
+        "removes no blocker, has one caller, the inert orchestrator of this section, and "
+        "has read no real host.**",
     ):
         assert phrase in stated, phrase
     assert set(M.SUBJECTS) == {
@@ -598,6 +704,49 @@ def test_version_9_states_the_writer_as_it_is_and_no_more() -> None:
     # Nothing the writer does is stated as an acceptance, a pin or a removed blocker.
     for claim in ("writer removes", "writer authenticates", "writer verifies"):
         assert claim not in text, claim
+
+
+def test_version_10_states_the_orchestrator_as_it_is_and_no_more() -> None:
+    """The record says an unwired orchestrator exists and calls the writer and the
+    pre-publication review, and claims nothing it does not show: no authentication,
+    real set, real publication, host, history or gate."""
+    text = " ".join(RECORD.read_text(encoding="utf-8").split())
+    for phrase in (
+        "Version 10 follows the inert held-lock evidence publication orchestrator",
+        "It changes only the statements of §2 that the pre-publication review and the "
+        "writer have no caller, and adds one sentence of §2 on the orchestrator, which is "
+        "an assumption of implementation state and is not byte-identical to version 9",
+        "TM-1 to TM-8, the table and blind spots of §4, §5 and §6 are byte-identical to "
+        "version 9",
+        "Only wording of implementation state changes: every protection, storage rule, "
+        "requirement, refusal, blocker and gate is unchanged in substance",
+        "no host observation, no authentication of any identity or approval, no real set "
+        "written, no history, authorship, retention or confirmation of any set, no other "
+        "set, no held lock, no publication, no residual evidence and no gate",
+        "The pin changes and the pinned version 9 is refused.",
+        "**it is called by nothing, has run only against fakes and temporary synthetic "
+        "trees, removes no blocker, authenticates nobody, has written and published "
+        "nothing real, and a completed result shows only that invocation's storage and "
+        "publication mechanics.**",
+    ):
+        assert phrase in text, phrase
+    # TM-8 is untouched: the only writer is still the writer precursor, not the caller.
+    assert (
+        "**The only writer is the unwired write-once writer precursor of §2 and the only "
+        "loader is the unwired content load of §2;"
+    ) in text
+    # The sentences version 9 could not keep true are gone, and the others stay true.
+    assert "has one caller, the inert orchestrator of this section" in text
+    for stale in ("any other set or any host claim.** Protecting", "writer removes"):
+        assert stale not in text, stale
+    # No claim of any wiring, caller outside the module, or authority.
+    for claim in ("orchestrator removes", "orchestrator authenticates", "orchestrator verifies",
+                  "is called by the service", "has published"):
+        assert claim not in text, claim
+    # The retained-activation review still has no caller, and says so.
+    assert (
+        "removes no blocker, has no caller and has read no real host.**"
+    ) in text
 
 
 def test_version_5_states_only_the_observers_that_exist() -> None:

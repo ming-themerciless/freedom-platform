@@ -1,9 +1,9 @@
 """RP-11 Pass A: the shape and bindings of the pre-issue record about the trust model.
 
 **Review precursor. Not wired, not covered, not authority.** Its importers are
-the activation marker precursor, ``rp11_activation_marker``, and the storage
-policy precursor, ``rp11_marker_storage_policy``, which only unwired precursors
-import. It has no command line and no caller. It performs no I/O: it reads no
+the activation marker precursor, ``rp11_activation_marker``, the storage
+policy precursor, ``rp11_marker_storage_policy``, and the held-lock orchestrator,
+``rp11_evidence_publication``, which only unwired precursors import. It has no command line and no caller. It performs no I/O: it reads no
 file, clock, environment or process, and takes bytes, tables and instants as
 arguments. **It builds no record and no evidence**, and none exists. No procedure
 or collector that makes them is defined and no host was observed to write it.

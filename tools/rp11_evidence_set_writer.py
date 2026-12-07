@@ -1,10 +1,11 @@
 """RP-11 Pass A: write one activation evidence set once, to private staging, and name
 it without replacing. A storage mechanism, and nothing else.
 
-**Review precursor. Not wired, not covered, not authority.** Nothing imports this
-module. It has no command line, caller or startup hook, no service and no import from
-any production path. **It must not be run against the selected evidence root or any
-host path**; its tests use only fakes and temporary synthetic trees, and no real
+**Review precursor. Not wired, not covered, not authority.** Its only importer is the
+equally unwired held-lock orchestrator, ``rp11_evidence_publication``, which calls it
+once under the keeper's one lock and which nothing imports. It has no command line,
+caller or startup hook, no service and no import from any production path. **It must
+not be run against the selected evidence root or any host path**; its tests use only fakes and temporary synthetic trees, and no real
 evidence root, set, approval, identity or host is created or read by them. It removes
 no refusal, and none of the evidence set blockers of ``rp11_evidence_set``.
 
@@ -29,8 +30,9 @@ Selection: nothing but two identifiers and one tuple
     the module; the effective uid is the one that layer reports, never an argument.
 
 The lock is not here
-    **This writer does not take or verify the keeper's ``LOCK_EX``.** A future
-    orchestrator must already hold the single keeper lock for the whole of the call
+    **This writer does not take or verify the keeper's ``LOCK_EX``.** Its one caller,
+    the unwired ``rp11_evidence_publication``, holds the single keeper lock (through the
+    publisher) for the whole of the call; any other caller must too,
     and must give the owner, set write and named-set read the 30-second window that
     the pre-publication judgement requires. Nothing here shows that any lock is or
     was held, and nothing excludes another writer.

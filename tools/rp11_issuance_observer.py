@@ -4,7 +4,9 @@
 the equally unwired ``rp11_mount_residual``, which uses its mount table parser,
 ``rp11_evidence_root``, which uses its directory and mount table reading, and
 ``rp11_evidence_set``, which uses those and its entry examination and which
-nothing imports. It has no command line and no caller. It writes, creates, renames,
+nothing imports, and the held-lock orchestrator, ``rp11_evidence_publication``, which
+uses its mount table reading and which nothing imports. It has no command line and no
+caller. It writes, creates, renames,
 removes, changes, locks and executes nothing. No real directory, record or
 approval exists.
 

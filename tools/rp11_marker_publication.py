@@ -1,8 +1,11 @@
 """RP-11 Pass A: publish the activation marker once, atomically, under one lock.
 
-**Review precursor. Not wired, not covered, not authority.** Only the unwired
-reconciliation reader, ``rp11_marker_recovery``, imports this module, for its
-shared directory, lock and file mechanics (``_Session``); nothing else does. It has no command line, caller or startup hook. It has run only against
+**Review precursor. Not wired, not covered, not authority.** Only two unwired
+modules import this one: the reconciliation reader, ``rp11_marker_recovery``, for its
+shared directory, lock and file mechanics (``_Session``), and the held-lock
+orchestrator, ``rp11_evidence_publication``, which subclasses ``_Publication`` and
+overrides its two private no-op hooks (``_on_locked``, ``_on_judged``) and
+``_close_all``; nothing else does. ``publish_activation_marker`` overrides none of them. It has no command line, caller or startup hook. It has run only against
 fakes and temporary synthetic directories: no real candidate, marker, evidence or
 publication directory exists. It removes no refusal:
 ``mount-residual-host-unattested`` stays, and nothing here reads it.
@@ -556,6 +559,16 @@ class _Publication(_Session):
         self._rename_attempted = False
         self._renamed = False
 
+    # --- two private hooks, no-ops here ---------------------------------------------
+
+    def _on_locked(self) -> None:
+        """Called once, with the lock held and the marker name absent. Does nothing;
+        ``publish_activation_marker`` never overrides it."""
+
+    def _on_judged(self, read_back, confirmation, observed_to) -> None:
+        """Called once, after the first judgement and the parse of the observation
+        end. Does nothing; ``publish_activation_marker`` never overrides it."""
+
     # --- the two endings ----------------------------------------------------------
 
     def run(self) -> PublicationCompleted:
@@ -683,6 +696,7 @@ class _Publication(_Session):
         self._stage = "lock"
         lock = self._take_lock()
         self._require_no_marker()
+        self._on_locked()
 
         self._stage = "candidate"
         candidate, candidate_metadata = self._read_file(
@@ -707,6 +721,7 @@ class _Publication(_Session):
         document = _marker._parse(marker, _marker._marker_form)
         _require(document is not None and len(marker) <= _MAX_MARKER, "confirmation-malformed")
         observed_to = _marker._instant(document["observed_to_utc"])
+        self._on_judged(read_back, confirmation, observed_to)
 
         self._stage = "temporary"
         name = f".{policy.marker_name}.publish-{attempt_id}-{nonce}"

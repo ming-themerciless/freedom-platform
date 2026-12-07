@@ -7,7 +7,8 @@ contract, ``rp11_issuance_contract``, mount residual precursor,
 attestation contract, ``rp11_host_attestation_contract``, activation marker,
 ``rp11_activation_marker``, marker storage policy,
 ``rp11_marker_storage_policy``, evidence root observer,
-``rp11_evidence_root``, and evidence set observer, ``rp11_evidence_set``.
+``rp11_evidence_root``, evidence set observer, ``rp11_evidence_set``, and
+held-lock orchestrator, ``rp11_evidence_publication``.
 It imports the acceptance only inside the residual judgement, to recompute from
 retained bytes. It has no command line and no caller. It performs no I/O: it
 reads no file, clock, environment or process, writes nothing and builds no

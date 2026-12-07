@@ -57,8 +57,8 @@ from .rp11_mount_residual import (
 #: The written record, and the SHA-256 of its file. A test holds the pin to the
 #: file. Changing either is a reviewed change.
 TRUST_MODEL_PATH = "docs/review/rp11-mount-residual-trust-model.md"
-TRUST_MODEL_VERSION = "rp11-mount-residual-trust-model/9"
-TRUST_MODEL_SHA256 = "14a92ca8c2623d9523f7e3ffe91c2f854dfd411d7d974109a0035a44b11cb63e"
+TRUST_MODEL_VERSION = "rp11-mount-residual-trust-model/10"
+TRUST_MODEL_SHA256 = "44fc5ea476e8999a51aa8367aa32a782542d394b718387648bc815592e724ac2"
 
 #: What that record accepts, written out so that a limitation added to the
 #: collector is **not** accepted by being added there.

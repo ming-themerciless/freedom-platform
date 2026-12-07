@@ -1398,10 +1398,13 @@ def test_the_module_is_pure_builds_no_record_and_has_only_one_unwired_importer()
             # Its importers are the evidence root observer
             # (``test_rp11_evidence_root.py``), the evidence set observer, which
             # nothing imports (``test_rp11_evidence_set.py``), and the evidence set
-            # writer, which nothing imports (``test_rp11_evidence_set_writer.py``).
+            # writer, which nothing imports (``test_rp11_evidence_set_writer.py``), and
+            # the held-lock orchestrator, which nothing imports
+            # (``test_rp11_evidence_publication.py``).
             importers = (
                 ROOT / "tools/rp11_evidence_root.py", ROOT / "tools/rp11_evidence_set.py",
                 ROOT / "tools/rp11_evidence_set_writer.py",
+                ROOT / "tools/rp11_evidence_publication.py",
             )
             if path in (MODULE, *importers) or "__pycache__" in path.parts:
                 continue

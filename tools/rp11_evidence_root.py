@@ -1,10 +1,11 @@
 """RP-11 Pass A: observe the selected evidence root's metadata and judge containment.
 
-**Review precursor. Not wired, not covered, not authority.** Its only importer is
-the equally unwired set observer, ``rp11_evidence_set``, which calls its judgement
-and which nothing imports. It has no command line, caller or startup hook, and no
-writer or recovery path uses it; that module's unwired content load reaches its
-judgement. It writes, creates, renames, removes, changes, locks and
+**Review precursor. Not wired, not covered, not authority.** Its importers are the
+equally unwired set observer, ``rp11_evidence_set``, which calls its judgement, and
+the equally unwired held-lock orchestrator, ``rp11_evidence_publication``, which calls
+its observation and judgement twice before it writes; nothing imports either. It has
+no command line, caller or startup hook, and no recovery path uses it; that module's
+unwired content load reaches its judgement. It writes, creates, renames, removes, changes, locks and
 executes nothing. **No evidence root, set or approval exists**, no host was
 observed to write it, and it removes no refusal.
 
@@ -66,7 +67,7 @@ It never returns empty
     ``BLOCKERS`` is appended to every result and is not a parameter.
 
     * ``evidence-root-mount-residual-unevidenced``: the digest-pinned mount
-      residual trust model (version 9) names the evidence root and its sets as
+      residual trust model (version 10) names the evidence root and its sets as
       protected objects, which is an assumption and **no evidence**. The residual
       collector's subjects do not include them, no residual evidence is collected
       or accepted for them, and none is read here. What a mount table cannot show

@@ -18,6 +18,53 @@ documentation-only evidence update, Codex ran
 fallback phrase matches. This closes no operational or production gate. Details:
 [change log](../project-management/change-log.md).
 
+**Current next assignment (2026-12-06): inert held-lock evidence-publication
+orchestration. The contract is authored, remediated for Codex R1-1 to R1-3, R2-1
+to R2-3, R3 and R4 (documentation only; R3 pins one conservative terminal `set_state`
+normalization: a terminal error reports a retained staging directory, or `none` beside
+a possible marker, as `uncertain`). Codex final R4 read-only re-review: accepted, no
+unresolved finding. The contract is accepted as the documentation-only definition of
+the precursor; the next code slice may proceed only under the existing gates. No code
+has been accepted or written, and no code, test, trust-model byte or pin changed.**
+Independent Codex evidence: `git diff --check` clean; `python3
+.claude/hooks/test_guards.py` **40/40 passed**; with the documented
+`/opt/freedom-blades/runtime/venv-web`, `tests/test_filesystem_layout.py` plus
+`tests/web/test_p3_4_static_assets.py` **138 passed in 0.55s** (system
+`/usr/bin/python3` lacks pytest, so it was not the test environment). Baseline is clean `4d390c9`, which contains
+the accepted writer slice below (its "uncommitted" wording is history). The
+[contract](rp11-held-lock-evidence-publication-contract.md) pins one unbroken keeper
+`LOCK_EX` owned by the existing publisher, a private subclass with two no-op hooks
+and no second lock or caller-selectable policy, and an outcome adapter that records
+every collaborator outcome, lets the base publisher close and unlock, and only then
+maps outside every handler, so a writer `RecoveryRequired` or untyped escape is never
+downgraded to a refusal (the guard covers only calls the new module itself makes; the
+base publisher's own `confirm`, clock, `nonce` and syscall calls keep its unchanged
+ending); one function and four public types with one pinned mechanism each (two frozen
+slotted keyword-only dataclasses, including the `ApprovalSubject` that `approve`
+receives, and two custom slotted `Exception` classes, attribute-immutable by ordinary
+syntax only: the inherited empty `__dict__` and `object.__setattr__` stay mutable,
+inertly, and are not a security boundary) and closed reason and
+stage vocabularies, the publisher's 54 reasons enumerated and drift-tested, errno,
+problem and detail codes pattern-checked only; the exact order from candidate
+read-back through confirmation, the 17-file assembly, owner approval, an in-memory
+judgement, the evidence-root gates (result must equal the root's `BLOCKERS`, which
+stand), the write-once writer, the named-set re-load with `pre_publication_problems`
+at a clock read after it, and marker publication, all inside the unchanged 30 seconds;
+typed refusal versus terminal `RecoveryRequired` from each no-replace rename; crash
+states; no deletion or retry; every existing public API unchanged. **First code
+slice:** `tools/rp11_evidence_publication.py` (one public function and four public
+types), the two publisher hooks, its tests and guard updates, and trust model `/10`
+for implementation-state wording only. **Open owner decisions remain, none decided
+here and none blocking this inert slice, which retries and recovers nothing:** the
+retry and manual-recovery policy (this slice stops and retains; **any later attempt
+after any named or terminal ending requires that separately decided policy**, and the
+contract grants none), marker revocation, who may call orchestration, collection of
+confirmation and approval and what the owner is shown, owner authentication, and the
+30-second window if a rehearsal shows it cannot be met. Nothing operational is
+authorized: no host contact, real root, record or identity, source acquisition,
+provisioning, A-2/AUTH, SA-2 build or install, service activation, `run_pass_a`,
+rehearsal, staging or production. Every blocker and `HOST_UNATTESTED` remain.
+
 **Latest slice (2026-12-06): inert write-once evidence set writer precursor. Codex
 R1 and R2 (documentation integrity) remediated; Codex final independent read-only
 re-review found no unresolved finding; accepted for this inert, unwired slice only.

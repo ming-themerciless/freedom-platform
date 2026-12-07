@@ -1101,7 +1101,7 @@ def test_the_module_has_no_entry_point_chooses_no_path_and_nothing_imports_it() 
             ], path
 
 
-def test_nothing_but_the_reader_imports_the_publisher() -> None:
+def test_only_the_reader_and_the_held_lock_orchestrator_import_the_publisher() -> None:
     publisher = ROOT / "tools/rp11_marker_publication.py"
     importers = []
     for relative in ("infra", "tools", "application", "adapters", "domain", "ext", "models",
@@ -1116,7 +1116,7 @@ def test_nothing_but_the_reader_imports_the_publisher() -> None:
                 and "rp11_marker_publication" in ast.dump(node)
             ]:
                 importers.append(path)
-    assert importers == [MODULE]
+    assert sorted(importers) == sorted([MODULE, ROOT / "tools/rp11_evidence_publication.py"])
 
 
 def test_current_startup_and_the_approval_adapter_do_not_know_the_reader() -> None:
